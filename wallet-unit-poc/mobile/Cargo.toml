@@ -21,7 +21,7 @@ anyhow = "1.0.99"
 ecdsa-spartan2 = { path = "../ecdsa-spartan2" } # mobile only supports 4096-bit RSA
 
 # SPARTAN2_DEPENDENCIES
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", branch = "openac-sdk", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }
 bellpepper-core = "0.4.0"
 bellpepper = "0.4.0"
 ff = { version = "0.13.0", features = ["derive"] }
@@ -54,4 +54,4 @@ tempfile = "3.8"
 mopro-ffi = { version = "0.3.7", features = ["uniffi-tests"] }
 
 [build-dependencies]
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", branch = "openac-sdk", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }

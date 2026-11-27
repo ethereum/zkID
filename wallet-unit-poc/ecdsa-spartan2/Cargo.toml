@@ -19,7 +19,9 @@ user_sig_rs2048 = []
 
 [dependencies]
 zkid-input-builder = { path = "../zkid-input-builder" }
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", branch = "openac-sdk", default-features = false }
+# openac-sdk branch at the merge of 0xVikasRushi/Spartan2#2 (verifier checks,
+# prover blinds kept out of proofs). Keep every spartan2 entry on the same rev.
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }
 web-time = "1.1"
 circom-scotia = { git = "https://github.com/0xVikasRushi/circom-scotia", branch = "main" }
 bellpepper = "0.4.0"
