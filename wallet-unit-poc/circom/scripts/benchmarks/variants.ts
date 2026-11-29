@@ -5,7 +5,7 @@ export type Kind = "show" | "show4" | "jwt" | "sha";
 
 export interface Cell {
   name: string;
-  matrix: "S-N" | "S-D" | "S-MT" | "S-B" | "X2" | "SHA" | "C0";
+  matrix: "S-N" | "S-D" | "S-MT" | "S-B" | "X2" | "SHA";
   kind: Kind;
   params: number[];
   /** Needs a wasm witness generator (timed on the product path or used for functional checks). */
@@ -66,9 +66,6 @@ export function allCells(): Cell[] {
   }
 
   cells.push({ name: "sha256_compression", matrix: "SHA", kind: "sha", params: [], wasm: false });
-  cells.push({
-    name: "jwt_1920", matrix: "C0", kind: "jwt", params: [1920, 1900, 4, 50, 128], wasm: true,
-  });
   return cells;
 }
 

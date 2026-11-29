@@ -1,6 +1,6 @@
 # OpenAC+ benchmarks
 
-Scripts that measure the OpenAC+ prototype and write the raw rows for the OpenAC+ benchmarks.
+Scripts that measure the OpenAC+ prototype and write the raw rows.
 The row formats are in [SCHEMA.md](SCHEMA.md).
 
 ## What is measured
@@ -43,7 +43,7 @@ git worktree add "$OPENACPLUS_WORKTREES/v1"         bench/openacplus/v1   # base
 git worktree add "$OPENACPLUS_WORKTREES/registry-server" bench/openacplus/registry-server   # PR #129, only for step 5
 ```
 
-The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`. The `variant` cells are built from `combined`. They exit with a message if either variable is unset, or if the root sits inside a git work tree. Keep every worktree clean while measuring.
+The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`; the `variant` cells are built from `combined`. They exit with a message if either variable is unset or the root sits inside a git work tree. Keep every worktree clean while measuring.
 
 Where each command runs:
 
@@ -66,17 +66,16 @@ for c in v1 main issuer revocation combined headline; do
 done
 ```
 
-`yarn compile:all` runs circom and takes a long time. Do not run `target/release/openac_bench` directly: it fails with a dylib rpath error. Staging copies the binary together with its dylibs, and every measurement uses that staged copy.
+`yarn compile:all` takes a long time. Do not run `target/release/openac_bench` directly: it fails with a dylib rpath error. Staging copies the binary together with its dylibs, and every measurement uses that staged copy.
 
-**Inputs.** Use the tracked `wallet-unit-poc/circom/inputs/{jwt,show}/<size>/default.json` as they are. Never run `yarn generate:inputs` in a measurement worktree: it rewrites those tracked files. If you did, restore them with `git checkout -- wallet-unit-poc/circom/inputs`. Only the headline's seeded inputs are generated, and they are written outside git (next section).
+**Inputs.** Use the tracked `wallet-unit-poc/circom/inputs/{jwt,show}/<size>/default.json` as they are. Never run `yarn generate:inputs` in a measurement worktree, because it rewrites those tracked files. To undo it, run `git checkout -- wallet-unit-poc/circom/inputs`. Only the headline's seeded inputs are generated, and they are written outside git (next section).
 
 **Keys.** Staging copies keys from `<worktree>/wallet-unit-poc/ecdsa-spartan2/keys/<size>_*.key`, so set them up first. `keys/` is in `ecdsa-spartan2/.gitignore`. The package has two binaries, so `--bin ecdsa-spartan2` is required. These are the sizes each config stages:
 
 | Config | Sizes |
 |---|---|
 | `combined` | 1k, 2k, 4k, 8k |
-| `v1`, `main`, `issuer`, `revocation` | 1k, 2k |
-| `headline` | 1k, 2k |
+| `v1`, `main`, `issuer`, `revocation`, `headline` | 1k, 2k |
 
 On branches that include PR #115 (`main`), setup also writes `*_verifying.digest` sidecars, staging copies them, and the `vk_digest` step is then near zero.
 
@@ -90,7 +89,7 @@ The `headline` Show keys use the headline worktree's inputs.
 cargo run --release --bin ecdsa-spartan2 -- show setup --size 1k --input "$OPENACPLUS_BENCH_ROOT/laptop/inputs/headline/show-1k.json"
 cargo run --release --bin ecdsa-spartan2 -- show setup --size 2k --input "$OPENACPLUS_BENCH_ROOT/variants/headline/show-2k.json"
 ```
-Make those two files first (below). The headline Prepare setup uses the tracked default JWT input like the other configs.
+Make those two files first (next paragraph). The headline Prepare setup uses the tracked default JWT input like the other configs.
 
 **Headline and variant inputs.** Once, from `combined/wallet-unit-poc/circom` (the first two lines from the `headline` worktree, since they read that tree's compiled JWT wasm). The population matches the registry bench (256 issuers, 1,046,528 revoked).
 

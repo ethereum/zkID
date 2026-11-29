@@ -22,7 +22,6 @@ export interface ShowInput {
 export const OP = { LE: 0, GE: 1, EQ: 2 } as const;
 const REF = 0;
 const AND = 1;
-const OR = 2;
 const BIRTHDAY_SLOT = 1;
 const BIRTHDAY = 1040605;
 const NAME = "roc_birthday";
@@ -36,7 +35,7 @@ export interface Policy {
   predicates: Predicate[];
   /** Postfix tokens as [type, value]. */
   tokens: [number, number][];
-  expected: 0 | 1;
+  expected: 1;
 }
 
 const TRUE_PREDICATES: Predicate[] = [
@@ -44,7 +43,6 @@ const TRUE_PREDICATES: Predicate[] = [
   { op: OP.GE, rhs: 1000101 },
   { op: OP.EQ, rhs: BIRTHDAY },
 ];
-const FALSE = { le: 1000101, ge: 1090101, eq: BIRTHDAY + 1 };
 
 /** The policy workloads over the birthday claim; throws when it does not fit (m, t). */
 export function policyFor(workload: string, m: number, t: number): Policy {
@@ -55,29 +53,12 @@ export function policyFor(workload: string, m: number, t: number): Policy {
     fit(1, 1);
     return { predicates: [TRUE_PREDICATES[0]], tokens: [[REF, 0]], expected: 1 };
   }
-  if (workload === "w2") {
-    // (P0 AND P1) OR (P2 AND P3): four comparisons, seven tokens, true through the left branch.
-    fit(4, 7);
-    return {
-      predicates: [TRUE_PREDICATES[0], TRUE_PREDICATES[1], TRUE_PREDICATES[2], { op: OP.GE, rhs: FALSE.ge }],
-      tokens: [[REF, 0], [REF, 1], [AND, 0], [REF, 2], [REF, 3], [AND, 0], [OR, 0]],
-      expected: 1,
-    };
-  }
   if (workload === "w3") {
     fit(m, 2 * m - 1);
     const predicates = Array.from({ length: m }, (_, i) => TRUE_PREDICATES[i % 3]);
     const tokens: [number, number][] = [[REF, 0]];
     for (let i = 1; i < m; i++) tokens.push([REF, i], [AND, 0]);
     return { predicates, tokens, expected: 1 };
-  }
-  const single = workload.match(/^(eq|le|ge)_(true|false)$/);
-  if (single) {
-    fit(1, 1);
-    const [, kind, truth] = single;
-    const idx = { le: 0, ge: 1, eq: 2 }[kind as "le" | "ge" | "eq"];
-    const pred = truth === "true" ? TRUE_PREDICATES[idx] : { op: TRUE_PREDICATES[idx].op, rhs: FALSE[kind as "le" | "ge" | "eq"] };
-    return { predicates: [pred], tokens: [[REF, 0]], expected: truth === "true" ? 1 : 0 };
   }
   throw new Error(`unknown workload ${workload}`);
 }

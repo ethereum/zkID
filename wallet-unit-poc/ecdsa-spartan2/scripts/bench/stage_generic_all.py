@@ -34,14 +34,8 @@ def cells_for(row):
 
 
 def parse_only(argv):
-    """Cell ids from `--only a b` plus bare positionals; flags such as --patch-meta are skipped."""
-    only, collecting = set(), False
-    for a in argv:
-        if a.startswith("--"):
-            collecting = a == "--only"
-        else:
-            only.add(a)
-    return only
+    """Cell ids from `--only a b` plus bare positionals."""
+    return {a for a in argv if not a.startswith("--")}
 
 
 def main():
@@ -57,8 +51,8 @@ def main():
 def build_meta(row, role, setup_out):
     """meta.json fields for a generic cell. Prepare-only cells carry no Show parameters, population or workload."""
     meta = {"role": role, "r1cs_sha256": sl.sha256_file(row["r1cs_path"]), "spartan2_rev": sl.spartan2_rev(sl.worktree("combined")),
-            "input_json_sha256": row.get("jwt_input_sha256") or row.get("input_sha256"),
-            "wtns_sha256": row.get("jwt_wtns_sha256") or row.get("wtns_sha256"),
+            "input_json_sha256": row.get("input_sha256"),
+            "wtns_sha256": row.get("wtns_sha256"),
             "circuit_commit": row.get("circuit_commit") or row.get("commit") or CIRCUIT_COMMIT_FALLBACK,
             "setup": json.loads(open(setup_out).read()) if os.path.exists(setup_out) else None}
     if role == "prepare":
@@ -88,12 +82,7 @@ def stage_cell(row, cell, role, n):
         if r.returncode:
             sys.exit(f"{cell}: setup failed: {r.stderr[-300:]}")
         open(setup_out, "w").write(r.stdout.strip().splitlines()[-1])
-    if "--patch-meta" in sys.argv[1:]:
-        keep = ("circuit_commit", "roots_source", "show_params", "population", "workload", "linked", "d_iss", "d_rev", "jwt_size", "input_json_sha256", "wtns_sha256")
-        sl.update_meta(sl.cell_dir("variant", cell), {k: v for k, v in build_meta(row, role, setup_out).items() if k in keep})
-        sl.patch_path_lens(sl.cell_dir("variant", cell), None if role == "prepare" else row["input_path"])
-        return
-    stage.main(["generic", "--binary", binary, "--cell", cell, "--keys", kd, "--wtns", row.get("jwt_wtns_path") or row["wtns_path"], "--layout", lay,
+    stage.main(["generic", "--binary", binary, "--cell", cell, "--keys", kd, "--wtns", row["wtns_path"], "--layout", lay,
                 "--matrix-id", next(p for p in ("S-N", "S-D", "S-MT") if cell.startswith(p + "-")),
                 "--meta", json.dumps(build_meta(row, role, setup_out))] + ([] if role == "prepare" else ["--show-input", row["input_path"]]))
 

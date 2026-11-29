@@ -40,13 +40,13 @@ The phone format is the source of truth. It is schema 2 as written by `bench/iss
 
 Fields on `DEVICE`, also copied onto `SHAPE` rows:
 - `config`: adds `v1` (v1.0.0) and `variant` (generic-path sweep cell). The others stay `main`, `issuer`, `revocation`, `combined`.
-- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `R1` | `X1` | `X2` | `BR` | `PM`.
+- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `R1` | `X1` | `X2` | `BR`.
 - `path`: `product` (the `flow.rs` calls on a ref) | `generic` (r1cs + wtns + layout file).
 - `show_params`: the full Show template params as built, for example `[2,2,8,64,8,20]`. `null` for v1.0.0, whose Show is `Show(128)`.
 - `jwt_params`: the JWT template params, for example `[2048,2000,4,50,128]`.
 - `n_claims`, `m_pred`, `t_tok`, `beta`: unpacked from `show_params`.
 - `population`: `{ "issuers": int, "revoked": int }`, the actual registry sizes behind the input.
-- `workload`: `w1` | `w2` | `w3` | `eq` | `le` | `ge`, or `null`.
+- `workload`: `w1` | `w3` | `prepare`, or `null`.
 - `input_sha256`: the sha256 of the frozen input JSON or `.wtns`.
 - `batch`: B, for S-B rows.
 

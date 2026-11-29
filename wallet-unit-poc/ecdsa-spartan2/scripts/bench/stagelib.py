@@ -180,21 +180,3 @@ def path_lens(show_input):
         v = json.load(f)
     one = lambda x: int(x[0] if isinstance(x, list) else x)
     return one(v.get("issuerTreeDepth", 0)), one(v.get("revocationDepth", 0))
-
-
-def update_meta(cell, updates):
-    """Merge `updates` into a staged cell's meta.json without touching anything else."""
-    p = os.path.join(cell, "meta.json")
-    with open(p) as f:
-        meta = json.load(f)
-    meta.update(updates)
-    with open(p, "w") as f:
-        json.dump(meta, f, indent=1)
-    return meta
-
-
-def patch_path_lens(cell, show_input):
-    """Writes iss_path_len and rev_path_len into a staged cell's meta.json without touching anything else."""
-    iss, rev = path_lens(show_input) if show_input else (0, 0)
-    update_meta(cell, {"iss_path_len": iss, "rev_path_len": rev})
-    return iss, rev

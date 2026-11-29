@@ -44,8 +44,7 @@ function sha256File(p: string): string {
 function ensureMainSource(): void {
   if (!fs.existsSync(path.join(mainSrc, "circuits", "show.circom"))) {
     fs.mkdirSync(mainSrc, { recursive: true });
-    const repo = path.resolve(circomDir, "..", "..");
-    execSync(`git -C ${repo} archive ${MAIN_SHA} wallet-unit-poc/circom/circuits | tar -x -C ${mainSrc} --strip-components=2`);
+    execSync(`git -C ${repoRoot} archive ${MAIN_SHA} wallet-unit-poc/circom/circuits | tar -x -C ${mainSrc} --strip-components=2`);
   }
   const link = path.join(mainSrc, "node_modules");
   if (!fs.existsSync(link)) fs.symlinkSync(path.join(circomDir, "node_modules"), link);
@@ -58,11 +57,10 @@ function compile(c: Cell): Promise<{ r1cs: string; wasm?: string; seconds: numbe
   const main = path.join(dir, `${c.name}.circom`);
   fs.writeFileSync(main, mainSource(c));
   const lib = c.kind === "show4" ? path.join(mainSrc, "circuits") : path.join(circomDir, "circuits");
-  const cargs = [
+  const circomArgs = [
     main, "--r1cs", "--sym", ...(c.wasm ? ["--wasm"] : []), "-p", "secq256r1", "--O2",
     "-l", lib, "-l", path.join(circomDir, "node_modules"), "-l", path.join(circomDir, "node_modules/circomlib/circuits"), "-o", dir,
   ];
-  const circomArgs = cargs;
   const log = fs.openSync(path.join(outDir(), "logs", `${c.name}.log`), "w");
   const t0 = Date.now();
   return new Promise((resolve, reject) => {
@@ -140,12 +138,11 @@ async function addSym(c: Cell): Promise<void> {
   const dir = path.join(buildDir, c.name);
   const row = [...allRows()].find((r) => r.cell === c.name);
   if (!row) throw new Error(`no SHAPE row for ${c.name}`);
-  const scratch = { ...c, name: c.name, wasm: false };
   const tmp = path.join(dir, "_sym");
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
   const main = path.join(tmp, `${c.name}.circom`);
-  fs.writeFileSync(main, mainSource(scratch));
+  fs.writeFileSync(main, mainSource({ ...c, wasm: false }));
   const lib = path.join(circomDir, "circuits");
   const log = fs.openSync(path.join(outDir(), "logs", `${c.name}.sym.log`), "w");
   await new Promise<void>((resolve, reject) => {

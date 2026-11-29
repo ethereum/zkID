@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -132,7 +131,6 @@ class Only(unittest.TestCase):
     def test_generic_parser_takes_only_flag_and_legacy_positionals(self):
         import stage_generic_all as sg
         self.assertEqual(sg.parse_only(["--only", "S-N-sn_show_n2", "S-MT-smt_c_m4_t7"]), {"S-N-sn_show_n2", "S-MT-smt_c_m4_t7"})
-        self.assertEqual(sg.parse_only(["S-MT-smt_c_m4_t7", "--patch-meta"]), {"S-MT-smt_c_m4_t7"})
         self.assertEqual(sg.parse_only([]), set())
 
 

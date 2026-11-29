@@ -258,13 +258,6 @@ class PathLens(unittest.TestCase):
         _, p = self.write({"messageHash": "1"})
         self.assertEqual(sl.path_lens(p), (0, 0))
 
-    def test_patch_only_adds_the_fields(self):
-        d, p = self.write({"issuerTreeDepth": 8, "revocationDepth": 20})
-        json.dump({"cell": "c", "keys_sha256": {"k": "x"}}, open(os.path.join(d, "meta.json"), "w"))
-        self.assertEqual(sl.patch_path_lens(d, p), (8, 20))
-        meta = json.load(open(os.path.join(d, "meta.json")))
-        self.assertEqual(meta, {"cell": "c", "keys_sha256": {"k": "x"}, "iss_path_len": 8, "rev_path_len": 20})
-
 
 class Smoke(unittest.TestCase):
     cell = {"id": "c", "stage": "x/y", "visits": 1}
