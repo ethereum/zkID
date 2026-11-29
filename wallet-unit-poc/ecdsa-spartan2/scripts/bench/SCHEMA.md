@@ -90,7 +90,7 @@ New row kinds:
    - `batch_reblind`: B reblinds of one prepared instance
    For `S-B`, `wall_us` of `batch_reblind` is the whole batch, and `DEVICE.batch` = B. Per tuple = `wall_us / B`. Bytes per tuple = `SIZES.batch_bytes / B`.
 6. **Expected roots** for the statement check come from the registry: the `*.roots.json` next to each input. They do not come from the circuit's own evaluation. Configs without registries (v1, main) take their expected nonce and policy from the frozen input.
-7. **Hash count.** The measured number of SHA-256 compressions is `2·D_iss + 2 + 2·D_rev + 3`. The paper's prediction, read as 2 compressions per hash, is `2(D_iss + D_rev + 3)`. The one-compression gap is `sha256(secret)`, which fits in a single block. Measured minus predicted is one.
+7. **Hash count, paper circuits (f17fffe, 1deb778).** The measured number of SHA-256 compressions is `2·D_iss + 2 + 2·D_rev + 3`. The paper's prediction, read as 2 compressions per hash, is `2(D_iss + D_rev + 3)`. The one-compression gap is `sha256(secret)`, which fits in a single block. Measured minus predicted is one.
 8. **`REGISTRY` additions.**
    - `op: "bandwidth"`, with a `method` field: `mirror` (changed leaf records plus root) or `proof_fetch` (a downloaded path). For these rows `bytes` is the per-update or per-proof size and `wall_us` is null.
 

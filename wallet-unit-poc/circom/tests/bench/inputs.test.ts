@@ -18,7 +18,7 @@ const base: ShowInput = {
   tokenValues: Array(8).fill("0"),
   exprLen: "1",
   issuerKeyX: "1", issuerKeyY: "1", issuerTreeDepth: "8", issuerTreeIndex: "0", issuerTreeSiblings: [],
-  revocationCommitment: ["0", "0"], revocationSecret: ["0", "0"], revocationLeafValue: ["0", "0"],
+  revocationValue: ["0", "0"], revocationLeafValue: ["0", "0"],
   revocationLeafNextValue: ["0", "0"], revocationLeafIndex: "0", revocationDepth: "0", revocationSiblings: [],
 };
 

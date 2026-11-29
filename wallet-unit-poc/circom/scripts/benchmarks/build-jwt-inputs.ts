@@ -12,6 +12,7 @@ import * as path from "path";
 import * as snarkjs from "snarkjs";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { PredicateFormat } from "../../src/predicate-types.ts";
+import { bytesToBigInt } from "../../src/revocation.ts";
 import { benchRoot } from "./provenance.ts";
 import { readR1cs } from "./r1cs.ts";
 
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
       circuitParams: params,
       targetPayloadLength: Math.floor(params[1] * 0.8),
       claimFormats: [PredicateFormat.STRING_EQ, PredicateFormat.ROC_DATE],
-      revocationSecret: new Uint8Array(crypto.createHash("sha256").update("holder|1").digest()),
+      revocationValue: bytesToBigInt(crypto.createHash("sha256").update("holder|1").digest()),
     });
     const dir = path.join(bench(), "inputs", cell);
     fs.mkdirSync(dir, { recursive: true });

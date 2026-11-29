@@ -14,7 +14,7 @@ import stagelib as sl
 
 
 # The source tree each worktree's circuits come from (not the harness commit).
-CIRCUIT_COMMIT = {"v1": "1e6b69e", "main": "9557067", "issuer": "38f2d8e", "revocation": "ef842ed", "combined": "f17fffe", "headline": "1deb778"}
+CIRCUIT_COMMIT = {"v1": "1e6b69e", "main": "9557067", "issuer": "38f2d8e", "revocation": "ef842ed", "combined": "ee755ae", "headline": "ee755ae"}
 DEPTHS = {"v1": (0, 0), "main": (0, 0), "issuer": (8, 0), "revocation": (0, 10), "combined": (8, 10), "headline": (8, 20)}
 
 

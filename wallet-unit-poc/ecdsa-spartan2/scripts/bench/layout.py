@@ -14,18 +14,15 @@ SHOW_NAMES = (
     ["main.claimValues[{i}]"],
     ["main.claimIdentifierHashes[{i}]"],
     ["main.issuerKeyX", "main.issuerKeyY"],
-    ["main.revocationCommitment[0]", "main.revocationCommitment[1]"],
+    ["main.revocationValue[0]", "main.revocationValue[1]"],
 )
 PREPARE_NAMES = (
     ["main.KeyBindingX", "main.KeyBindingY"],
     ["main.normalizedClaimValues[{i}]"],
     ["main.claimIdentifierHashes[{i}]"],
     ["main.pubKeyX", "main.pubKeyY"],
-    ["main.RevocationCommitment[0]", "main.RevocationCommitment[1]"],
+    ["main.RevocationValue[0]", "main.RevocationValue[1]"],
 )
-# The last group is absent in configurations without revocation; the others are required.
-OPTIONAL_GROUPS = {4}
-
 
 def ordered_names(role, n_claims):
     groups = SHOW_NAMES if role == "show" else PREPARE_NAMES
@@ -61,8 +58,6 @@ def derive(role, sym_path, r1cs_path, n_claims):
     shared = []
     for gi, names in groups:
         have = [n in found for n in names]
-        if not any(have) and gi in OPTIONAL_GROUPS:
-            continue
         if not all(have):
             missing = [n for n, h in zip(names, have) if not h]
             raise ValueError(f"{sym_path}: signals not found: {missing}")

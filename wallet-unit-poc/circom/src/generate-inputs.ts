@@ -7,7 +7,7 @@ import * as snarkjs from "snarkjs";
 
 import { generateMockData } from "./mock-vc-generator";
 import { generateShowCircuitParams, generateShowInputs, signDeviceNonce, nameToBuffer } from "./show";
-import { generateIssuerMembershipInputs, ISSUER_TREE_MAX_DEPTH } from "./issuer-hiding";
+import { generateIssuerMembershipInputs } from "./issuer-hiding";
 import { buildSeededIssuerRegistry, buildSeededRevocationRegistry, parseSeededFlags, type RegistryOptions } from "./seeded-registries";
 import { base64urlToBigInt } from "./utils";
 import { PredicateFormat } from "./predicate-types";
@@ -72,7 +72,7 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
     circuitParams: params,
     targetPayloadLength,
     claimFormats,
-    ...(reg ? { revocationSecret: new Uint8Array(nodeCrypto.createHash("sha256").update(`holder|${reg.seed}`).digest()) } : {}),
+    ...(reg ? { revocationValue: bytesToBigInt(nodeCrypto.createHash("sha256").update(`holder|${reg.seed}`).digest()) } : {}),
   });
 
   const actualPayloadLen = mockData.token.split(".")[1].length;
@@ -117,7 +117,7 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
     x: base64urlToBigInt(mockData.issuerKey.x),
     y: base64urlToBigInt(mockData.issuerKey.y),
   };
-  let issuerRegistry: ReturnType<typeof buildSeededIssuerRegistry> | undefined;
+  const issuerRegistry = reg ? buildSeededIssuerRegistry(issuer, reg.issuers, reg.seed) : undefined;
   const showInputs = generateShowInputs(
     showParams,
     nonce,
@@ -128,11 +128,7 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
     [], // normalizedClaimValues (derived from claims)
     claimIdentifierHashes,
     // Issuer hiding: Show must see the same issuer key the JWT circuit verified.
-    (() => {
-      if (!reg) return generateIssuerMembershipInputs(issuer);
-      issuerRegistry = buildSeededIssuerRegistry(issuer, reg.issuers, reg.seed);
-      return generateIssuerMembershipInputs(issuer, issuerRegistry, ISSUER_TREE_MAX_DEPTH);
-    })(),
+    generateIssuerMembershipInputs(issuer, issuerRegistry),
   );
 
   // Show predicate: claim[ROC_BIRTHDAY_SLOT] <= 1070101 (ROC adult cutoff).

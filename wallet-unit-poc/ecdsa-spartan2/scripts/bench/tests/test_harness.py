@@ -38,7 +38,7 @@ class Layout(unittest.TestCase):
     def show_names(self, rev):
         names = ["main.deviceKeyX", "main.deviceKeyY", "main.claimValues[0]", "main.claimValues[1]",
                  "main.claimIdentifierHashes[0]", "main.claimIdentifierHashes[1]", "main.issuerKeyX", "main.issuerKeyY"]
-        return names + (["main.revocationCommitment[0]", "main.revocationCommitment[1]"] if rev else [])
+        return names + (["main.revocationValue[0]", "main.revocationValue[1]"] if rev else [])
 
     def test_show_layout_with_revocation_in_shared_order(self):
         self.write_sym(self.show_names(True))
@@ -46,9 +46,10 @@ class Layout(unittest.TestCase):
         self.assertEqual(lo["shared"], list(range(10, 20)))
         self.assertEqual(lo["num_public"], 5)
 
-    def test_revocation_group_is_optional(self):
+    def test_revocation_group_is_required(self):
         self.write_sym(self.show_names(False))
-        self.assertEqual(len(layout.derive("show", self.sym, self.r1cs, 2)["shared"]), 8)
+        with self.assertRaises(ValueError):
+            layout.derive("show", self.sym, self.r1cs, 2)
 
     def test_missing_required_signal_fails(self):
         self.write_sym(self.show_names(False)[:-1])
@@ -64,7 +65,7 @@ class Layout(unittest.TestCase):
     def test_prepare_names(self):
         names = [n for n, in [(x,) for x in ["main.KeyBindingX", "main.KeyBindingY", "main.normalizedClaimValues[0]",
                  "main.normalizedClaimValues[1]", "main.claimIdentifierHashes[0]", "main.claimIdentifierHashes[1]",
-                 "main.pubKeyX", "main.pubKeyY", "main.RevocationCommitment[0]", "main.RevocationCommitment[1]"]]]
+                 "main.pubKeyX", "main.pubKeyY", "main.RevocationValue[0]", "main.RevocationValue[1]"]]]
         self.write_sym(names)
         self.assertEqual(layout.derive("prepare", self.sym, self.r1cs, 2)["shared"], list(range(10, 20)))
 

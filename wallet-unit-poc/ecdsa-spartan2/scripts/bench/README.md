@@ -1,6 +1,6 @@
 # OpenAC+ benchmarks
 
-Scripts that measure the OpenAC+ prototype and write the raw rows behind the paper's tables and figures.
+Scripts that measure the OpenAC+ prototype and write the raw rows for the OpenAC+ benchmarks.
 The row formats are in [SCHEMA.md](SCHEMA.md).
 
 ## What is measured
@@ -10,6 +10,12 @@ The row formats are in [SCHEMA.md](SCHEMA.md).
 - **Phones:** the same Prepare, Show and verify steps on an iPhone and an Android phone.
 
 Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
+
+## Circuits measured
+
+`combined` and `headline` build the circuits at ee755ae, where revocation is bound to the issuer key. They do not reproduce the paper's (8,10) and (8,20) numbers: the paper measured f17fffe, and the same circuits at D_rev 20 (1deb778).
+To reproduce the paper, add detached worktrees at c898b62 (combined) and b27f233 (headline), and follow the README in that combined checkout. `issuer` and `revocation` still build their older circuits.
+After pulling, recompile, rerun key setup and restage.
 
 ## Prerequisites
 
@@ -91,6 +97,7 @@ Make those two files first (below). The headline Prepare setup uses the tracked 
 ```
 npx tsx src/generate-inputs.ts --size 2k --issuers 256 --revoked 1046528 --seed 1 --out "$OPENACPLUS_BENCH_ROOT/variants/headline/show-2k.json"
 npx tsx src/generate-inputs.ts --size 1k --issuers 256 --revoked 1046528 --seed 1 --out "$OPENACPLUS_BENCH_ROOT/laptop/inputs/headline/show-1k.json"
+mkdir -p build/_bench && ln -sfn "$OPENACPLUS_WORKTREES/headline/wallet-unit-poc/circom/build/show" build/_bench/headline   # run-sweep reuses the headline Show build
 npx tsx scripts/benchmarks/run-sweep.ts            # compiles the sweep cells, writes variants/shape.jsonl
 npx tsx scripts/benchmarks/build-inputs.ts         # Show inputs and witnesses, variants/inputs.jsonl
 npx tsx scripts/benchmarks/build-jwt-inputs.ts     # the N = 8 and 16 Prepare inputs
