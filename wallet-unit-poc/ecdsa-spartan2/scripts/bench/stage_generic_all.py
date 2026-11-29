@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage the generic-path cells from inputs.jsonl: layout from the .sym, `generic setup`, then stage.py generic.
 
-Show cells time Show alone; sn_jwt_* and jwt_1920 are Prepare-only (`linked: false`).
+Show cells time Show alone; sn_jwt_* cells are Prepare-only (`linked: false`).
 """
 import json
 import os
@@ -20,8 +20,6 @@ def cells_for(row):
     name, mid, wl = row["cell"], row["matrix_id"], row["workload"]
     if name.startswith("sn_jwt_n"):
         return [(f"S-N-{name}", "prepare", int(name.rsplit("n", 1)[1]))]
-    if name == "jwt_1920":
-        return [("A2-jwt_1920", "prepare", 2)]
     if name == "sn_show_n2" and mid == "A1":
         return [("S-N-sn_show_n2", "show", 2)]
     if name == "sn_show_n2" and mid == "S-D":
@@ -32,8 +30,6 @@ def cells_for(row):
         return [(f"S-D-{name}", "show", 2)]
     if name.startswith("smt_c_") and wl == "w3":
         return [(f"S-MT-{name}", "show", 2)]
-    if name == "smt_c_m4_t7" and wl == "w2":
-        return [("W-w2", "show", 2)]
     return []
 
 
@@ -67,7 +63,7 @@ def build_meta(row, role, setup_out):
             "setup": json.loads(open(setup_out).read()) if os.path.exists(setup_out) else None}
     if role == "prepare":
         meta.update({"show_params": None, "population": None, "workload": None, "linked": False, "d_iss": 0, "d_rev": 0,
-                     "roots_source": "none", **({"jwt_size": "1920"} if row.get("cell") == "jwt_1920" else {})})
+                     "roots_source": "none"})
         return meta
     params = row.get("show_params") or [0] * 6
     meta.update({"show_params": row.get("show_params"), "population": row.get("population"), "workload": row["workload"],
@@ -98,7 +94,7 @@ def stage_cell(row, cell, role, n):
         sl.patch_path_lens(sl.cell_dir("variant", cell), None if role == "prepare" else row["input_path"])
         return
     stage.main(["generic", "--binary", binary, "--cell", cell, "--keys", kd, "--wtns", row.get("jwt_wtns_path") or row["wtns_path"], "--layout", lay,
-                "--matrix-id", next(p for p in ("S-N", "S-D", "S-MT", "W", "A2") if cell.startswith(p + "-")),
+                "--matrix-id", next(p for p in ("S-N", "S-D", "S-MT") if cell.startswith(p + "-")),
                 "--meta", json.dumps(build_meta(row, role, setup_out))] + ([] if role == "prepare" else ["--show-input", row["input_path"]]))
 
 

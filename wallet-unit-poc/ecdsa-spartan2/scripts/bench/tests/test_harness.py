@@ -11,7 +11,6 @@ import layout
 import peakmem
 import stage_generic_all
 import argparse
-import make_matrices
 import run_matrix
 import stage
 import stagelib as sl
@@ -199,16 +198,20 @@ class Files(unittest.TestCase):
         self.assertEqual(os.stat(os.path.join(tmp, "c1", "k")).st_ino, os.stat(os.path.join(tmp, "c2", "k")).st_ino)
 
 
+def committed_cells(name):
+    with open(os.path.join(os.path.dirname(__file__), "..", "matrices", f"{name}.json")) as f:
+        return json.load(f)["cells"]
+
+
 class Matrices(unittest.TestCase):
     def test_visits_and_ids(self):
-        m = make_matrices.matrices()
+        m = {k: committed_cells(k) for k in ("A1", "A2", "S-N", "S-D", "S-P", "S-MT", "S-B", "X2")}
         ids = [c["id"] for cells in m.values() for c in cells]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(all(c["visits"] == 6 for c in m["A1"]))
         self.assertTrue(all(c["visits"] == 3 for c in m["X2"]))
-        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-N", "S-D", "S-P", "S-MT", "S-B", "W") for c in m[k]))
-        self.assertTrue(all(c["warm"] == 5 for k, cells in m.items() if k != "PM" for c in cells))
-        self.assertEqual(sum(1 for c in m["L5"] if c.get("r1cs_present")), 1)
+        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-N", "S-D", "S-P", "S-MT", "S-B") for c in m[k]))
+        self.assertTrue(all(c["warm"] == 5 for cells in m.values() for c in cells))
         self.assertTrue(all(c["threads"] == 1 for c in m["X2"]))
 
 
@@ -362,14 +365,14 @@ class ReviewFixes(unittest.TestCase):
         self.assertEqual(stage_generic_all.build_meta(row, "show", os.path.join(tmp, "none.json"))["circuit_commit"], "deadbee")
 
     def test_every_sd_point_is_generic_and_includes_8_20(self):
-        sd = make_matrices.matrices()["S-D"]
+        sd = committed_cells("S-D")
         self.assertIn("S-D-sn_show_n2", [c["id"] for c in sd])
         self.assertTrue(all(c["cmd"] == "generic" for c in sd))
 
 
 class DataReviewItems(unittest.TestCase):
     def test_single_thread_cells_name_their_base_cell(self):
-        x2 = make_matrices.matrices()["X2"]
+        x2 = committed_cells("X2")
         self.assertEqual({c["id"]: c["base_cell"] for c in x2},
                          {"X2-main-1t": "A1-main-2k", "X2-v1-1t": "A1-v1-2k", "X2-headline-1t": "A1-headline-2k"})
         import stage_all

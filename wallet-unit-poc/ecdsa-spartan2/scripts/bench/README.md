@@ -37,13 +37,13 @@ git worktree add "$OPENACPLUS_WORKTREES/revocation" bench/openacplus/revocation
 git worktree add "$OPENACPLUS_WORKTREES/v1"         bench/openacplus/v1   # based on tag v1.0.0
 ```
 
-The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`. The `variant` cells are built from `combined`. They exit with a message if either variable is unset, or if the root sits inside a git work tree. Keep every worktree clean while measuring. `refs.json` lists the expected SHAs and r1cs hashes.
+The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`. The `variant` cells are built from `combined`. They exit with a message if either variable is unset, or if the root sits inside a git work tree. Keep every worktree clean while measuring.
 
 Where each command runs:
 
 | Command | Directory |
 |---|---|
-| Python drivers (`stage*.py`, `run_matrix.py`, `peakmem.py`, `shape_all.py`, `constraints.py`) | `$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/ecdsa-spartan2/scripts/bench` |
+| Python drivers (`stage*.py`, `run_matrix.py`, `peakmem.py`, `shape_all.py`) | `$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/ecdsa-spartan2/scripts/bench` |
 | `yarn`, `npx tsx` (registry, variants, inputs) | `<worktree>/wallet-unit-poc/circom` |
 | `cargo build` | `<worktree>/wallet-unit-poc/ecdsa-spartan2` |
 
@@ -67,8 +67,8 @@ done
 
 | Config | Sizes |
 |---|---|
-| `v1`, `combined` | 1k, 2k, 4k, 8k |
-| `main`, `issuer`, `revocation` | 1k, 2k |
+| `combined` | 1k, 2k, 4k, 8k |
+| `v1`, `main`, `issuer`, `revocation` | 1k, 2k |
 | `headline` | 1k, 2k |
 
 On branches that include PR #115 (`main`), setup also writes `*_verifying.digest` sidecars, staging copies them, and the `vk_digest` step is then near zero.
@@ -102,8 +102,6 @@ Each `--out X.json` also writes `X.jwt.json` and `X.roots.json`, the three files
 **1. Shapes and staging.** Staging copies each cell's binary, dylibs, keys, inputs and meta under `$OPENACPLUS_BENCH_ROOT/laptop/stage/`.
 ```
 python3 shape_all.py --worktree "$OPENACPLUS_WORKTREES/combined" --config combined   # once per config
-python3 constraints.py --config combined --circom-dir "$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/circom" \
-  --out "$OPENACPLUS_BENCH_ROOT/laptop/constraints.jsonl"   # once for each of main, issuer, revocation, combined
 python3 stage_all.py
 python3 stage_generic_all.py
 ```
@@ -116,11 +114,11 @@ python3 run_matrix.py --dry-run --run-id w1 matrices/A1.json matrices/A2.json   
 ```
 Matrix files go before `--only`, because `--only` takes many cell ids. The smoke passes when every proving or verifying `ITER` row has `ok: true` and the `DONE` row shows `errors: 0`. Key-load rows (`key_load_prepare`, `key_load_show`, `load_keys_total`) carry no `ok`.
 
-**3. Window 1** (about 2 h) and **window 2** (about 4 h). Rows go to `laptop/runs/<run-id>/`.
+**3. Window 1** (about 1.3 h) and **window 2** (about 2.4 h). Rows go to `laptop/runs/<run-id>/`.
 ```
 python3 run_matrix.py --run-id w1-$(date +%Y%m%d) matrices/A1.json matrices/A2.json
 python3 run_matrix.py --run-id w2-$(date +%Y%m%d) matrices/S-B.json matrices/S-D.json matrices/S-MT.json \
-  matrices/S-N.json matrices/S-P.json matrices/W.json matrices/X2.json matrices/L5.json
+  matrices/S-N.json matrices/S-P.json matrices/X2.json
 ```
 Check window 1 before window 2: no `"ok":false` rows, and every `DONE` row has `"errors":0`. The binary writes compact JSON, so a plain grep finds both.
 

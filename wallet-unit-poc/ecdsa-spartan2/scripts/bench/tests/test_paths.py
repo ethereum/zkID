@@ -88,20 +88,6 @@ class Worktrees(unittest.TestCase):
             self.assertEqual(sl.worktree_binary("v1"), "/w/v1/wallet-unit-poc/ecdsa-spartan2/target/release/openac_bench")
 
 
-class Refs(unittest.TestCase):
-    def test_every_config_pins_shas_and_r1cs_hashes(self):
-        with open(os.path.join(os.path.dirname(__file__), "..", "refs.json")) as f:
-            refs = json.load(f)
-        self.assertEqual(set(refs["configs"]), {"v1", "main", "issuer", "revocation", "combined", "headline"})
-        for name, c in refs["configs"].items():
-            for k in ("base_sha", "bench_sha", "circuit_commit"):
-                self.assertRegex(c[k], r"^[0-9a-f]{40}$", f"{name}.{k}")
-            self.assertTrue(c["r1cs"], name)
-            self.assertRegex(c["spartan2_rev"], r"^[0-9a-f]{7}$", f"{name}.spartan2_rev")
-            for r in c["r1cs"]:
-                self.assertRegex(r["r1cs_sha256"], r"^[0-9a-f]{64}$", f"{name}.{r['circuit']}")
-
-
 class Only(unittest.TestCase):
     def setUp(self):
         import stage_all
@@ -145,8 +131,8 @@ class Only(unittest.TestCase):
 
     def test_generic_parser_takes_only_flag_and_legacy_positionals(self):
         import stage_generic_all as sg
-        self.assertEqual(sg.parse_only(["--only", "S-N-sn_show_n2", "W-w2"]), {"S-N-sn_show_n2", "W-w2"})
-        self.assertEqual(sg.parse_only(["W-w2", "--patch-meta"]), {"W-w2"})
+        self.assertEqual(sg.parse_only(["--only", "S-N-sn_show_n2", "S-MT-smt_c_m4_t7"]), {"S-N-sn_show_n2", "S-MT-smt_c_m4_t7"})
+        self.assertEqual(sg.parse_only(["S-MT-smt_c_m4_t7", "--patch-meta"]), {"S-MT-smt_c_m4_t7"})
         self.assertEqual(sg.parse_only([]), set())
 
 
