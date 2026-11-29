@@ -6,8 +6,7 @@ The row formats are in [SCHEMA.md](SCHEMA.md).
 ## What is measured
 
 - **Mac, per config:** Prepare and Show proving, verify, key and witness sizes, circuit shapes, peak memory. Binary: `openac_bench`.
-- **Registries (Node):** issuer and revocation tree operations, snapshots, bandwidth. Script: `circom/scripts/benchmarks/registry-bench.ts`.
-- **End to end:** composed wallet flows from the stage timings above.
+- **Registries (Node):** issuer and revocation tree operations, snapshots, bandwidth. Run from the `registry-server` worktree (step 5).
 - **Phones:** the same Prepare, Show and verify steps on an iPhone and an Android phone.
 
 Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
@@ -22,10 +21,10 @@ Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
 
 ## Worktrees and paths
 
-One git worktree per config. `combined` is the branch you clone; the other five are added next to it. `headline` is `combined` plus the D_rev 20 change only.
+One git worktree per config. `combined` is the branch you clone; the others are added next to it. `headline` is `combined` plus the D_rev 20 change only.
 
 ```
-export OPENACPLUS_WORKTREES=<dir that will hold the six worktrees>
+export OPENACPLUS_WORKTREES=<dir that will hold the worktrees>
 export OPENACPLUS_BENCH_ROOT=<dir outside any git tree; it may start empty>
 mkdir -p "$OPENACPLUS_WORKTREES"
 
@@ -35,6 +34,7 @@ git worktree add "$OPENACPLUS_WORKTREES/main"       bench/openacplus/main
 git worktree add "$OPENACPLUS_WORKTREES/issuer"     bench/openacplus/issuer
 git worktree add "$OPENACPLUS_WORKTREES/revocation" bench/openacplus/revocation
 git worktree add "$OPENACPLUS_WORKTREES/v1"         bench/openacplus/v1   # based on tag v1.0.0
+git worktree add "$OPENACPLUS_WORKTREES/registry-server" bench/openacplus/registry-server   # PR #129, only for step 5
 ```
 
 The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`. The `variant` cells are built from `combined`. They exit with a message if either variable is unset, or if the root sits inside a git work tree. Keep every worktree clean while measuring.
@@ -44,7 +44,8 @@ Where each command runs:
 | Command | Directory |
 |---|---|
 | Python drivers (`stage*.py`, `run_matrix.py`, `peakmem.py`, `shape_all.py`) | `$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/ecdsa-spartan2/scripts/bench` |
-| `yarn`, `npx tsx` (registry, variants, inputs) | `<worktree>/wallet-unit-poc/circom` |
+| `yarn`, `npx tsx` (variants, inputs) | `<worktree>/wallet-unit-poc/circom` |
+| `yarn`, `npx tsx` (registry bench) | `$OPENACPLUS_WORKTREES/registry-server/wallet-unit-poc/circom` |
 | `cargo build` | `<worktree>/wallet-unit-poc/ecdsa-spartan2` |
 
 ## Build
@@ -128,15 +129,12 @@ python3 peakmem.py --config main --cell A1-main-2k --runs 3
 python3 peakmem.py --config headline --cell A1-headline-2k --runs 3
 ```
 
-**5. Registry and end-to-end runs.** From `combined/wallet-unit-poc/circom`, with `NODE_OPTIONS=--expose-gc`. The registry bench takes one population per process (`--pops`). Its defaults are revocation 1024, 32768 and 1,046,528, and issuer 256 and 65,536 (the larger one is beyond the built circuit). Add `--smoke` to any of these for a quick check.
+**5. Registry runs.** From the `registry-server` worktree (PR #129), where the registry bench lives. Install once in its `wallet-unit-poc/circom`: `yarn install --immutable`. The bench takes one population per process (`--pops`). Its defaults are revocation 1024, 32768 and 1,046,528, and issuer 256 and 65,536 (the larger one is beyond the built circuit). Add `--smoke` for a quick check.
 ```
-export NODE_OPTIONS=--expose-gc
+export NODE_OPTIONS="--expose-gc --max-old-space-size=16384"
 for p in 256 65536 1024 32768 1046528; do npx tsx scripts/benchmarks/registry-bench.ts --pops $p; done
-for k in 1 100 1000; do
-  npx tsx scripts/benchmarks/e2e-registry.ts --stage "$OPENACPLUS_BENCH_ROOT/laptop/stage/headline/A1-headline-2k" --k $k
-done
 ```
-`registry-bench.ts` writes `$OPENACPLUS_BENCH_ROOT/registry/registry.jsonl`. `e2e-registry.ts` writes the end-to-end rows to `$OPENACPLUS_BENCH_ROOT/e2e/` and its registry rows to `$OPENACPLUS_BENCH_ROOT/registry/`. On the `bench/openacplus/registry-server` branch only the registry bench subset exists.
+The bench writes `$OPENACPLUS_BENCH_ROOT/registry/registry.jsonl`.
 
 **6. Reading the rows.** A timing is the median [p25, p75] of `wall_us` over the warm `ITER` rows of one cell and step, pooled over all visits (A1 gives 30 values). Quartiles use linear interpolation.
 Leave out `ok:false` rows, smoke rows, any iteration named by an `ERROR` row, and visits whose `DEVICE` row has `gate: "failed"`. Phones also drop the first two warm iterations of each session.
