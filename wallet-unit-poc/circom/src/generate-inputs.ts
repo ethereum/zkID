@@ -66,7 +66,7 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
   const claimFormats = [PredicateFormat.STRING_EQ, PredicateFormat.ROC_DATE];
 
   const mockData = await generateMockData({
-    // Short identifiers so the 1k payload fits with the revocation commitment.
+    // Short identifiers so the 1k payload fits with the revocation value.
     issuer: "https://issuer.example",
     subject: "did:example:holder",
     circuitParams: params,
@@ -113,6 +113,10 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
     fs.rmSync(wtnsPath, { force: true });
   }
 
+  const issuer = {
+    x: base64urlToBigInt(mockData.issuerKey.x),
+    y: base64urlToBigInt(mockData.issuerKey.y),
+  };
   let issuerRegistry: ReturnType<typeof buildSeededIssuerRegistry> | undefined;
   const showInputs = generateShowInputs(
     showParams,
@@ -125,7 +129,6 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
     claimIdentifierHashes,
     // Issuer hiding: Show must see the same issuer key the JWT circuit verified.
     (() => {
-      const issuer = { x: base64urlToBigInt(mockData.issuerKey.x), y: base64urlToBigInt(mockData.issuerKey.y) };
       if (!reg) return generateIssuerMembershipInputs(issuer);
       issuerRegistry = buildSeededIssuerRegistry(issuer, reg.issuers, reg.seed);
       return generateIssuerMembershipInputs(issuer, issuerRegistry, ISSUER_TREE_MAX_DEPTH);
@@ -151,7 +154,7 @@ async function generateInputsForSize(sizeName: string, reg?: RegistryOptions, ou
   const registry = reg
     ? buildSeededRevocationRegistry(reg.revoked, reg.seed)
     : createRevocationRegistry(Array.from({ length: 5 }, () => bytesToBigInt(nodeCrypto.randomBytes(32))));
-  Object.assign(showInputs, buildRevocationWitness(mockData.revocationSecret, registry, REVOCATION_MAX_DEPTH));
+  Object.assign(showInputs, buildRevocationWitness(issuer, mockData.revocationValue, registry, REVOCATION_MAX_DEPTH));
 
   const circomDir = path.resolve(__dirname, "..");
   // The "default" pseudo-size writes to inputs/{jwt,show}/default.json directly,
