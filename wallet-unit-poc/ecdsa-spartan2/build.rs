@@ -73,7 +73,17 @@ fn main() {
     #[cfg(feature = "user_sig_rs2048")]
     stage_circuit(&circuits_dir, &staging_dir, USER_SIG_RS2048_CIRCUIT_NAME);
 
+    let apple_silicon_mac = target == "aarch64-apple-darwin";
+    if apple_silicon_mac {
+        disable_gmp_assembly(Path::new(&out_dir));
+    }
+
     witnesscalc_adapter::build_and_link(staging_dir.to_str().unwrap());
+
+    if apple_silicon_mac {
+        std::fs::write(Path::new(&out_dir).join(GMP_WITHOUT_ASSEMBLY), "")
+            .expect("Failed to record the GMP build setting");
+    }
 
     if let Ok(entries) = std::fs::read_dir(&circuits_dir) {
         for entry in entries.flatten() {
@@ -85,6 +95,23 @@ fn main() {
                 println!("cargo:rerun-if-changed={}", path.display());
             }
         }
+    }
+}
+
+const GMP_WITHOUT_ASSEMBLY: &str = "gmp_without_assembly";
+
+// The witness generator builds GMP 6.2.1, whose AArch64 assembly keeps values in
+// x18, a register Apple reserves and the kernel may clear. On macOS this makes
+// witness generation, or loading its library, segfault. Build GMP without
+// assembly: its configure script reads `enable_assembly` from the environment.
+// iOS builds of GMP already pass --disable-assembly.
+fn disable_gmp_assembly(out_dir: &Path) {
+    std::env::set_var("enable_assembly", "no");
+    // The adapter builds GMP only if its package directory is missing, so remove
+    // one that was built before this setting.
+    let package = out_dir.join("witnesscalc/depends/gmp/package");
+    if package.exists() && !out_dir.join(GMP_WITHOUT_ASSEMBLY).exists() {
+        std::fs::remove_dir_all(&package).expect("Failed to remove the old GMP build");
     }
 }
 
