@@ -99,6 +99,7 @@ npx tsx src/generate-inputs.ts --size 2k --issuers 256 --revoked 1046528 --seed 
 npx tsx src/generate-inputs.ts --size 1k --issuers 256 --revoked 1046528 --seed 1 --out "$OPENACPLUS_BENCH_ROOT/laptop/inputs/headline/show-1k.json"
 mkdir -p build/_bench && ln -sfn "$OPENACPLUS_WORKTREES/headline/wallet-unit-poc/circom/build/show" build/_bench/headline   # run-sweep reuses the headline Show build
 npx tsx scripts/benchmarks/run-sweep.ts            # compiles the sweep cells, writes variants/shape.jsonl
+npx tsx scripts/benchmarks/run-sweep.ts --sym-only  # adds the .sym files that staging reads
 npx tsx scripts/benchmarks/build-inputs.ts         # Show inputs and witnesses, variants/inputs.jsonl
 npx tsx scripts/benchmarks/build-jwt-inputs.ts     # the N = 8 and 16 Prepare inputs
 ```
