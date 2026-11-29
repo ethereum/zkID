@@ -15,7 +15,8 @@ use x509_cert::Certificate;
 
 const RSA_N: usize = 121;
 pub const MAX_CERT_CHAIN_LENGTH: usize = 1536;
-const MAX_MESSAGE_LENGTH: usize = 1536;
+/// UserSig `tbs` length: the SHA-256-padded app_id is one 64-byte block.
+const MAX_MESSAGE_LENGTH: usize = 64;
 const SMT_DEPTH: usize = 128;
 pub const APP_ID_LEN: usize = 31;
 

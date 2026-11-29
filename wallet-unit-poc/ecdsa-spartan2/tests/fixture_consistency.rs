@@ -117,8 +117,8 @@ fn fixture_user_sig_input_is_valid_json() {
 
     assert_eq!(
         input["tbs"].as_array().unwrap().len(),
-        1536,
-        "tbs array must have maxMessageLength=1536 elements"
+        64,
+        "tbs array must have maxMessageLength=64 elements"
     );
     assert_eq!(
         input["userPkLimbs"].as_array().unwrap().len(),

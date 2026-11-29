@@ -15,7 +15,8 @@ include "components/pkCommit.circom";
 ///         Together with the verifier's per-session TTL on `challenge_id`,
 ///         this prevents pre-generated proofs from being replayed.
 ///
-/// @param maxMessageLength  Max byte length of `tbs` (1536)
+/// @param maxMessageLength  Byte length of `tbs` (64: the SHA-256-padded 31-byte
+///                          app_id is exactly one block; must be at least 64)
 /// @param n                 RSA limb bits (e.g. 121)
 /// @param k                 RSA limb count (17 for 2048-bit, 34 for 4096-bit)
 template UserSigRSA256(maxMessageLength, n, k) {

@@ -15,7 +15,7 @@ describe("UserSigRSA256 (rs2048)", function () {
     circuit = await circomkit.WitnessTester("userSigRS2048", {
       file: "userSig",
       template: "UserSigRSA256",
-      params: [1536, 121, 17],
+      params: [64, 121, 17],
     });
   });
 
