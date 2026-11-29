@@ -78,7 +78,7 @@ const shapeRows = (): Map<string, any> =>
   new Map(fs.readFileSync(shapePath(), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).map((r) => [r.cell, r]));
 
 const sha = (p: string) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-const limbsToBigInt = (limbs: string[]): bigint => (BigInt(limbs[0]) << 128n) | BigInt(limbs[1]);
+export const limbsToBigInt = (limbs: string[]): bigint => (BigInt(limbs[0]) << 128n) | BigInt(limbs[1]);
 /** Replaces the row for the same (cell, workload, revoked) or appends; re-runs never duplicate. */
 function upsertRow(row: Record<string, any>): void {
   const file = path.join(bench(), "inputs.jsonl");

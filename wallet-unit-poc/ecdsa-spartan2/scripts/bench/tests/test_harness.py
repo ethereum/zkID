@@ -51,6 +51,29 @@ class Layout(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout.derive("show", self.sym, self.r1cs, 2)
 
+    def test_missing_revocation_group_is_named_in_the_error(self):
+        self.write_sym(self.show_names(False))
+        with self.assertRaises(ValueError) as cm:
+            layout.derive("show", self.sym, self.r1cs, 2)
+        msg = str(cm.exception)
+        self.assertIn("main.revocationValue[0]", msg)
+        self.assertIn("main.revocationValue[1]", msg)
+        self.assertNotIn("main.issuerKeyX", msg)
+
+    def test_pre_rename_revocation_names_do_not_satisfy_the_group(self):
+        self.write_sym(self.show_names(False) + ["main.revocationCommitment[0]", "main.revocationCommitment[1]"])
+        with self.assertRaises(ValueError):
+            layout.derive("show", self.sym, self.r1cs, 2)
+
+    def test_prepare_revocation_group_is_required(self):
+        names = ["main.KeyBindingX", "main.KeyBindingY", "main.normalizedClaimValues[0]",
+                 "main.normalizedClaimValues[1]", "main.claimIdentifierHashes[0]", "main.claimIdentifierHashes[1]",
+                 "main.pubKeyX", "main.pubKeyY"]
+        self.write_sym(names)
+        with self.assertRaises(ValueError) as cm:
+            layout.derive("prepare", self.sym, self.r1cs, 2)
+        self.assertIn("main.RevocationValue[0]", str(cm.exception))
+
     def test_missing_required_signal_fails(self):
         self.write_sym(self.show_names(False)[:-1])
         with self.assertRaises(ValueError):
