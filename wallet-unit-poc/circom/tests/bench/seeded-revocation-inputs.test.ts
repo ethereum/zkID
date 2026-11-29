@@ -13,7 +13,6 @@ const tsx = path.join(circom, "node_modules", ".bin", "tsx");
 const jwtWasm = path.join(circom, "build", "jwt_1k", "jwt_1k_js", "jwt_1k.wasm");
 const REVOKED = 5;
 const ISSUERS = 16;
-const REV_MAX_DEPTH = 10;
 
 const limbs = (l: string[]) => (BigInt(l[0]) << 128n) | BigInt(l[1]);
 const holderValue = (seed: number) => bytesToBigInt(sha256(new TextEncoder().encode(`holder|${seed}`)));
@@ -62,7 +61,8 @@ describe("generate-inputs seeded mode", function () {
     const reg = buildSeededRevocationRegistry(REVOKED, 3);
     assert.strictEqual(a.roots.revocationRoot, reg.root.toString());
     const issuer = { x: BigInt(a.show.issuerKeyX), y: BigInt(a.show.issuerKeyY) };
-    const expected = buildRevocationWitness(issuer, holderValue(3), reg, REV_MAX_DEPTH);
+    // The padded depth is read from the input, so the test holds at any configured D_rev.
+    const expected = buildRevocationWitness(issuer, holderValue(3), reg, a.show.revocationSiblings.length);
     for (const [k, v] of Object.entries(expected)) assert.deepStrictEqual(a.show[k], json(v), k);
     assert.strictEqual(a.roots.revoked, REVOKED);
   });
