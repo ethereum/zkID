@@ -1,6 +1,6 @@
 # OpenAC+ benchmarks
 
-Scripts that measure the OpenAC+ prototype and rebuild every paper table and figure from the raw rows.
+Scripts that measure the OpenAC+ prototype and write the raw rows behind the paper's tables and figures.
 The row formats are in [SCHEMA.md](SCHEMA.md).
 
 ## What is measured
@@ -10,15 +10,14 @@ The row formats are in [SCHEMA.md](SCHEMA.md).
 - **End to end:** composed wallet flows from the stage timings above.
 - **Phones:** the same Prepare, Show and verify steps on an iPhone and an Android phone.
 
-Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git. `analysis/` turns them into `T*.tex`, `F*.tex`, `F*.pdf`, `F*.csv`, `checks.md`, `fits.md` and `provenance.csv`.
+Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
 
 ## Prerequisites
 
 - Rust (the toolchain the repo builds with).
 - Node with yarn 4 (`packageManager` in `circom/package.json`).
 - `circom`, on the `PATH`.
-- Python 3 with `matplotlib`, needed for the figure PDFs and for the analysis tests. A venv is fine (`python3 -m venv v && v/bin/pip install matplotlib`, then run the analysis with `v/bin/python`).
-- For the `F*.tex` figures, the paper needs `\usepackage{pgfplots}`. Each file sets `compat=1.18` itself and can be `\input` inside `figure` or `figure*`. They compile with tectonic.
+- Python 3.
 - `/usr/bin/time` (macOS), used for peak memory.
 
 ## Worktrees and paths
@@ -44,7 +43,7 @@ Where each command runs:
 
 | Command | Directory |
 |---|---|
-| Python drivers (`stage*.py`, `run_matrix.py`, `peakmem.py`, `shape_all.py`, `constraints.py`) and `analysis/analyze.py` | `$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/ecdsa-spartan2/scripts/bench` |
+| Python drivers (`stage*.py`, `run_matrix.py`, `peakmem.py`, `shape_all.py`, `constraints.py`) | `$OPENACPLUS_WORKTREES/combined/wallet-unit-poc/ecdsa-spartan2/scripts/bench` |
 | `yarn`, `npx tsx` (registry, variants, inputs) | `<worktree>/wallet-unit-poc/circom` |
 | `cargo build` | `<worktree>/wallet-unit-poc/ecdsa-spartan2` |
 
@@ -123,9 +122,9 @@ python3 run_matrix.py --run-id w1-$(date +%Y%m%d) matrices/A1.json matrices/A2.j
 python3 run_matrix.py --run-id w2-$(date +%Y%m%d) matrices/S-B.json matrices/S-D.json matrices/S-MT.json \
   matrices/S-N.json matrices/S-P.json matrices/W.json matrices/X2.json matrices/L5.json
 ```
-Run the analysis after window 1 (step 6). Every proving or verifying `ITER` row should be `ok` (key-load rows carry no `ok`), and the gates in `checks.md` should pass before window 2 starts.
+Check window 1 before window 2: no `"ok":false` rows, and every `DONE` row has `"errors":0`. The binary writes compact JSON, so a plain grep finds both.
 
-**4. Peak memory.** `run_matrix.py` does not run these cells. `matrices/PM.json` lists them and the runs each needs, and the `--final` gate reads it. `--config` is the stage directory name.
+**4. Peak memory.** `run_matrix.py` does not run these cells. `--config` is the stage directory name.
 ```
 python3 peakmem.py --config main --cell A1-main-2k --runs 3
 python3 peakmem.py --config headline --cell A1-headline-2k --runs 3
@@ -141,16 +140,18 @@ done
 ```
 `registry-bench.ts` writes `$OPENACPLUS_BENCH_ROOT/registry/registry.jsonl`. `e2e-registry.ts` writes the end-to-end rows to `$OPENACPLUS_BENCH_ROOT/e2e/` and its registry rows to `$OPENACPLUS_BENCH_ROOT/registry/`. On the `bench/openacplus/registry-server` branch only the registry bench subset exists.
 
-**6. Analysis.**
-```
-PY=<python with matplotlib, e.g. your venv's bin/python>
-$PY analysis/analyze.py --root "$OPENACPLUS_BENCH_ROOT" --out "$OPENACPLUS_BENCH_ROOT/out"
-$PY analysis/analyze.py --root "$OPENACPLUS_BENCH_ROOT" --out "$OPENACPLUS_BENCH_ROOT/out" --final
-```
-The analysis needs a Python with matplotlib; a bare `python3` without it fails.
-`--root` defaults to `$OPENACPLUS_BENCH_ROOT`, and `--matrices` to `../matrices`. Without `--final`, missing data is skipped. With it, every gate must pass (visit counts, peak memory, provenance, phone checks, GC flag, expected phone sessions) or the exit code is 1. Read `checks.md` first. Reruns on the same rows give identical files.
+**6. Reading the rows.** A timing is the median [p25, p75] of `wall_us` over the warm `ITER` rows of one cell and step, pooled over all visits (A1 gives 30 values). Quartiles use linear interpolation.
+Leave out `ok:false` rows, smoke rows, any iteration named by an `ERROR` row, and visits whose `DEVICE` row has `gate: "failed"`. Phones also drop the first two warm iterations of each session.
+Sums are taken per iteration, before the median:
+- offline: `prepare_witness` + `prepare_prove`
+- online, tuple ready: `show_prove` + `show_reblind`
+- import: offline + `prepare_reblind`
+- warm: `present_total` + `verify` + `statement_check`
+- cold: iteration 0's key loads, `vk_load` and `vk_digest` (Mac), plus the warm steps
 
-Tests: `cd analysis && $PY -m unittest`. The driver tests: `python3 -m unittest discover tests` from this directory.
+Peak memory is the largest per-phase median of `max_rss_bytes`. Registry numbers are the median over the 5 warm rows per (registry, op, method, population, k). Per-level costs and the cost model are least-squares fits over the `SHAPE` counts.
+
+Tests: `python3 -m unittest discover tests` from this directory, and `yarn tsx ./node_modules/mocha/bin/mocha.js --no-config --extension ts --timeout 900000 "tests/bench/*.test.ts"` from `circom`.
 
 ## Quiet-machine rules
 
@@ -165,9 +166,9 @@ Tests: `cd analysis && $PY -m unittest`. The driver tests: `python3 -m unittest 
 - Access to the Developer Device Platform (DDP) is needed. Each submit costs device time, so ask before submitting.
 - The mobile app and `bench_host` come from the PR #115 mobile tree. It is not part of these branches.
 - Protocol: 12 warm iterations with a 3 s cooldown. This keeps the test run under the DDP iPhone limit of about 5 minutes; a whole session, setup included, takes about 6 minutes.
-- After each session, check the proofs and the roots, then record a `PHONECHECK` row. `--final` needs one per session.
+- After each session, check the proofs and the roots, then record a `PHONECHECK` row.
 - For an iOS-versus-Android comparison, use a pair of phones matched on Geekbench score and RAM.
 
 ## Never commit
 
-Do not commit r1cs files, keys, witnesses, staged binaries, inputs or result rows. They are large, and the keys and inputs are generated locally. Keep them under `$OPENACPLUS_BENCH_ROOT`. The only data in git is the small synthetic fixtures under `analysis/fixtures`.
+Do not commit r1cs files, keys, witnesses, staged binaries, inputs or result rows. They are large, and the keys and inputs are generated locally. Keep them under `$OPENACPLUS_BENCH_ROOT`.

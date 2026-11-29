@@ -4,7 +4,7 @@ Both producers write JSONL with one object per line:
 - the Mac (`openac_bench` plus its driver)
 - the phones (issue-40 flow harness)
 
-The analysis reads both with one parser.
+Both are read with one parser.
 
 The phone format is the source of truth. It is schema 2 as written by `bench/issue-40-arms`, with sample rows in `wallet-unit-poc/mobile/scripts/fixtures/emulator_bench.jsonl`. The Mac copies it and adds the fields marked (mac).
 
@@ -94,7 +94,7 @@ New row kinds:
 3. **`SHAPE` counts.**
    - `constraints`, `wires`, `public_inputs`, `private_inputs`, `outputs`, `labels` are the r1cs header values.
    - `loaded_constraints` and `loaded_wires` come from `circom_scotia::load_r1cs`.
-   - The analysis check is `constraints == loaded_constraints`. A header-only row has no `loaded_*`, and the check skips it.
+   - `constraints` equals `loaded_constraints`. A header-only row has no `loaded_*`.
 4. **Standalone SHA-256 gadget.** A `SHAPE` row with `circuit: "sha256"`, `matrix_id: "X2"`, and `compressions: 1`.
 5. **New `ITER` step names:**
    - `statement_check`: public-value, root and policy acceptance, timed outside `verify`
@@ -102,7 +102,7 @@ New row kinds:
    - `batch_reblind`: B reblinds of one prepared instance
    For `S-B`, `wall_us` of `batch_reblind` is the whole batch, and `DEVICE.batch` = B. Per tuple = `wall_us / B`. Bytes per tuple = `SIZES.batch_bytes / B`.
 6. **Expected roots** for the statement check come from the registry: the `*.roots.json` next to each input. They do not come from the circuit's own evaluation. Configs without registries (v1, main) take their expected nonce and policy from the frozen input.
-7. **Hash count.** The measured number of SHA-256 compressions is `2·D_iss + 2 + 2·D_rev + 3`. The paper's prediction, read as 2 compressions per hash, is `2(D_iss + D_rev + 3)`. The one-compression gap is `sha256(secret)`, which fits in a single block. The analysis reports measured minus predicted, with that note.
+7. **Hash count.** The measured number of SHA-256 compressions is `2·D_iss + 2 + 2·D_rev + 3`. The paper's prediction, read as 2 compressions per hash, is `2(D_iss + D_rev + 3)`. The one-compression gap is `sha256(secret)`, which fits in a single block. Measured minus predicted is one.
 8. **`E2E` stage names for the cold path:** `key_load`, `state_load` and `registry_load`, exactly. The other stages use the `ITER` step names (`prepare_prove`, `show_prove`, `present_total`, `verify_total`, `statement_check`, and so on), plus `witness_refresh` and `root_rejected` for the registry-update and stale-root workloads.
 9. **`REGISTRY` additions.**
    - `op: "bandwidth"`, with a `method` field: `mirror` (changed leaf records plus root) or `proof_fetch` (a downloaded path). For these rows `bytes` is the per-update or per-proof size and `wall_us` is null.
@@ -112,7 +112,7 @@ New row kinds:
 
 Items 10 onward override the numbered items above wherever they conflict.
 
-10. **One name per config.** The (8,20) headline is `config: "combined"` with `d_iss: 8, d_rev: 20`; "headline" appears only in cell ids. `config` takes exactly one of `v1|main|issuer|revocation|combined|variant`. Mobile DEVICE rows must carry `config`; the analysis fails a mobile row without it and never defaults it.
+10. **One name per config.** The (8,20) headline is `config: "combined"` with `d_iss: 8, d_rev: 20`; "headline" appears only in cell ids. `config` takes exactly one of `v1|main|issuer|revocation|combined|variant`. Mobile DEVICE rows must carry `config`; it is never defaulted.
 11. **Verify definition, on every platform.**
     - `verify` is proof verification plus linkage only, with the VKs already in memory. It is the cross-platform comparable step.
     - `vk_load` reads VKs from storage. The row carries `vk_loaded` (for example `["prepare","show"]`). Platforms are compared on `vk_load` only for the first or cold iteration with both VKs loaded.
@@ -136,7 +136,7 @@ Items 10 onward override the numbered items above wherever they conflict.
     - `DONE.errors > 0` fails the cell.
 14. **Smoke separation.**
     - Smoke rows carry `smoke: true` and live under a `smoke/` path segment (`laptop/smoke/`, `mobile/smoke/`, `e2e/*smoke*`, `registry/*smoke*`).
-    - The analysis ignores any path with a `smoke` segment unless `--include-smoke` is passed.
+    - Rows under a `smoke` path segment are not measurements.
 15. **Mac loads.**
     - Mac DEVICE rows carry `page_cache: "warm"`.
     - Mac key, state and VK loads have `phase: "first"`, not `cold`.
@@ -149,7 +149,7 @@ Items 10 onward override the numbered items above wherever they conflict.
     - INPUT and SHAPE rows carry `commit`, the source tree of the circuits. `main`-circuit rows say `9557067`.
     - `spartan2_rev` is the locked rev, or `"n/a:<reason>"`.
     - PEAKMEM rows carry `commit`, `binary_sha256`, `command`, `config`, `d_iss`, `d_rev` and `threads`.
-    - A cell whose rows mix `commit`, `r1cs_sha256` or `keys_sha256` fails a check.
+    - The rows of one cell share one `commit`, `r1cs_sha256` and `keys_sha256`.
 18. **Chain cells** (issuer, revocation, combined (8,10)) carry their actual `population` and `roots_source: "circuit"`. Cells staged against a registry roots file say `roots_source: "registry"`.
 19. **`E2E` workloads.**
     - A total sums only non-overlapping stages. `present_total` already includes `show_prove`, and `vk_load` is reported apart, not inside any total.
@@ -161,8 +161,8 @@ Items 10 onward override the numbered items above wherever they conflict.
     - Bandwidth `method` is `mirror_upper` (changed records), `mirror_min` (k·32 + 32 B) or `proof_fetch`.
     - `bytes` is the total for that k; `bytes_per_update` = `bytes / k`.
     - Proof-fetch bytes are computed at the labelled population and depth.
-21. **`PHONECHECK` rows** (written after `verify_device_proofs.sh` and the root comparison): `device`, `config`, `session`, `proofs_valid`, `linked`, `roots_match_registry`, `command`. The `--final` gate requires one per phone session.
-22. **Fixture tags** (`bench_host` and phone rows): `fixture` holds the fixture name (for example `over18`), and `fixture_expect` is `"accept"` or `"reject"`. Measured BR and phone cells use only `fixture_expect: "accept"`. The analysis excludes and reports any row whose `fixture_expect` is `"reject"`. A row without `fixture_expect` counts as accept only when `fixture` is absent.
+21. **`PHONECHECK` rows** (written after `verify_device_proofs.sh` and the root comparison): `device`, `config`, `session`, `proofs_valid`, `linked`, `roots_match_registry`, `command`.
+22. **Fixture tags** (`bench_host` and phone rows): `fixture` holds the fixture name (for example `over18`), and `fixture_expect` is `"accept"` or `"reject"`. Measured BR and phone cells use only `fixture_expect: "accept"`. Rows whose `fixture_expect` is `"reject"` are not measurements. A row without `fixture_expect` counts as accept only when `fixture` is absent.
 23. **Expected phone sessions:** `mobile/expected_sessions.json` maps `{device: {config: n}}`, for example `{"iphone17pro-26-5": {"main": 3, "combined": 3}, "m2q-36": {...}}`. Under `--final`, every device/config pair must have n measured (non-smoke) sessions.
 
 `SIZES` additions:
@@ -177,7 +177,7 @@ Items 10 onward override the numbered items above wherever they conflict.
 | `laptop/runs/<run_id>/bench.jsonl` | `DEVICE`/`SIZES`/`ITER`/`DONE`/`CONTROL` |
 | `laptop/constraints.jsonl` | `CONSTRAINTS` |
 | `laptop/peakmem.jsonl` | `PEAKMEM` |
-| `mobile/<phase>/openacplus/<run_id>/<device>/**/bench.jsonl` | phone rows, as pulled by `ddp_run.py` (the actual layout). The analysis finds `mobile/**/bench.jsonl` recursively and routes by the `DEVICE` row's `config`, `cell` and `product_model`, not by path. |
+| `mobile/<phase>/openacplus/<run_id>/<device>/**/bench.jsonl` | phone rows, as pulled by `ddp_run.py` (the actual layout). A phone cell is identified by the `DEVICE` row's `config`, `cell` and `product_model`, not by path. |
 
 ## Registry rows
 
