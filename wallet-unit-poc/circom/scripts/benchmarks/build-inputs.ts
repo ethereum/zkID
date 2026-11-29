@@ -3,7 +3,7 @@
  * re-pads to (N, M, T), attaches seeded registries and a policy, runs the wasm generator, checks the
  * witness against the r1cs, and appends one INPUT row per file set to variants/inputs.jsonl.
  *
- *   npx tsx scripts/benchmarks/build-inputs.ts [--base <show-2k.json>] [--only cell,cell] [--set timed|population] [--list]
+ *   npx tsx scripts/benchmarks/build-inputs.ts [--base <show-2k.json>] [--only cell,cell] [--set timed|population|all] [--list]
  */
 import { execSync } from "child_process";
 import * as crypto from "crypto";

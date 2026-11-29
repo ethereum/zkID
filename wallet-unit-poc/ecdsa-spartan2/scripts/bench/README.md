@@ -13,7 +13,7 @@ Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
 
 ## Circuits measured
 
-`combined` and `headline` build the circuits at ee755ae, where revocation is bound to the issuer key. They do not reproduce the paper's (8,10) and (8,20) numbers: the paper measured f17fffe, and the same circuits at D_rev 20 (1deb778).
+`combined` and `headline` build the circuits at ee755ae, where revocation is bound to the issuer key. They do not reproduce the paper's (8,10) and (8,20) numbers: the paper measured f17fffe for (8,10) and 1deb778 for (8,20).
 To reproduce the paper, add detached worktrees at c898b62 (combined) and b27f233 (headline), and follow the README in that combined checkout. `issuer` and `revocation` still build their older circuits.
 After pulling, recompile, rerun key setup and restage.
 
@@ -22,7 +22,7 @@ After pulling, recompile, rerun key setup and restage.
 - Rust (the toolchain the repo builds with).
 - Node with yarn 4 (`packageManager` in `circom/package.json`).
 - `circom`, on the `PATH`.
-- Python 3.
+- Python 3.11 or newer (`tomllib`).
 - `/usr/bin/time` (macOS), used for peak memory.
 
 ## Worktrees and paths
@@ -109,7 +109,9 @@ Each `--out X.json` also writes `X.jwt.json` and `X.roots.json`, the three files
 
 **1. Shapes and staging.** Staging copies each cell's binary, dylibs, keys, inputs and meta under `$OPENACPLUS_BENCH_ROOT/laptop/stage/`.
 ```
-python3 shape_all.py --worktree "$OPENACPLUS_WORKTREES/combined" --config combined   # once per config
+for c in v1 main issuer revocation combined headline; do
+  python3 shape_all.py --worktree "$OPENACPLUS_WORKTREES/$c" --config $c
+done
 python3 stage_all.py
 python3 stage_generic_all.py
 ```
@@ -154,7 +156,7 @@ Sums are taken per iteration, before the median:
 
 Peak memory is the largest per-phase median of `max_rss_bytes`. Registry numbers are the median over the 5 warm rows per (registry, op, method, population, k). Per-level costs and the cost model are least-squares fits over the `SHAPE` counts.
 
-Tests: `python3 -m unittest discover tests` from this directory, and `yarn tsx ./node_modules/mocha/bin/mocha.js --no-config --extension ts --timeout 900000 "tests/bench/*.test.ts"` from `circom`.
+Tests: `python3 -m unittest discover tests` from this directory, and `NODE_OPTIONS=--max-old-space-size=16384 yarn tsx ./node_modules/mocha/bin/mocha.js --no-config --extension ts --timeout 900000 "tests/bench/*.test.ts"` from `circom`.
 
 ## Quiet-machine rules
 

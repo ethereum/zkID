@@ -1,10 +1,12 @@
 # Row schema for openacplus-bench
 
-Both producers write JSONL with one object per line:
-- the Mac (`openac_bench` plus its driver)
-- the phones (issue-40 flow harness)
+Every producer writes JSONL with one object per line:
+- the Mac (`openac_bench` plus its drivers)
+- the sweep scripts in `circom/scripts/benchmarks` (`SHAPE`, `INPUT`)
+- the registry bench (Node, PR #129)
+- the phones (issue-40 flow harness, not in this tree)
 
-The phone format is the source of truth. It is schema 2 as written by `bench/issue-40-arms`, with sample rows in `wallet-unit-poc/mobile/scripts/fixtures/emulator_bench.jsonl`. The Mac copies it and adds the fields marked (mac).
+The phone format is the source of truth. It is schema 2 as written by `bench/issue-40-arms`. The Mac copies it and adds the fields marked (mac).
 
 ## Row kinds
 
@@ -40,7 +42,7 @@ The phone format is the source of truth. It is schema 2 as written by `bench/iss
 
 Fields on `DEVICE`, also copied onto `SHAPE` rows:
 - `config`: adds `v1` (v1.0.0) and `variant` (generic-path sweep cell). The others stay `main`, `issuer`, `revocation`, `combined`.
-- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `R1` | `X1` | `X2` | `BR`.
+- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `X2` | `BR`.
 - `path`: `product` (the `flow.rs` calls on a ref) | `generic` (r1cs + wtns + layout file).
 - `show_params`: the full Show template params as built, for example `[2,2,8,64,8,20]`. `null` for v1.0.0, whose Show is `Show(128)`.
 - `jwt_params`: the JWT template params, for example `[2048,2000,4,50,128]`.
@@ -53,15 +55,17 @@ Fields on `DEVICE`, also copied onto `SHAPE` rows:
 New row kinds:
 
 `SHAPE`, one per compiled circuit:
-- `circuit`, `config`, the fields above
+- `circuit`, `config`, the fields above, and `variant_of` (`headline` or null)
+- `jwt_size` is `1920` for the default `jwt` circuit
 - `constraints`, `wires`, `public_inputs`, `private_inputs`, `outputs`, `labels`
+- `unpadded_constraints`: Spartan `sizes()`, or `null` when there is no key
 - `nnz_a`, `nnz_b`, `nnz_c`
 - `padded_constraints`, `padded_vars`, `num_shared`, `num_precommitted`, `num_rest`: Spartan `sizes()`, or `null` when there is no key
 - `r1cs_sha256`
 
 `REGISTRY`, one per timed registry operation (Node):
 - `registry`: `issuer` | `revocation`
-- `op`: `build` | `insert` | `remove` | `revoke` | `revoke_many` | `witness_member` | `witness_nonmember` | `root` | `refresh_incremental` | `refresh_rebuild` | `export` | `import`
+- `op`: `build` | `insert` | `insert_many` | `remove` | `revoke` | `revoke_many` | `unrevoke` | `update` | `sync` | `lookup` | `witness_member` | `witness_nonmember` | `path_verify` | `root_recompute` | `to_commitment` | `leaf_slots` | `refresh_incremental` | `refresh_rebuild` | `export` | `import` | `bandwidth`
 - `population`, `k` (number of updates, for refresh), `wall_us`, `iter`, `phase`
 - `bytes` (snapshot, index or delta size, where relevant), `heap_used_bytes`, `node_version`, `pkg_versions`
 
@@ -91,8 +95,7 @@ New row kinds:
    For `S-B`, `wall_us` of `batch_reblind` is the whole batch, and `DEVICE.batch` = B. Per tuple = `wall_us / B`. Bytes per tuple = `SIZES.batch_bytes / B`.
 6. **Expected roots** for the statement check come from the registry: the `*.roots.json` next to each input. They do not come from the circuit's own evaluation. Configs without registries (v1, main) take their expected nonce and policy from the frozen input.
 7. **Hash count, paper circuits (f17fffe, 1deb778).** The measured number of SHA-256 compressions is `2·D_iss + 2 + 2·D_rev + 3`. The paper's prediction, read as 2 compressions per hash, is `2(D_iss + D_rev + 3)`. The one-compression gap is `sha256(secret)`, which fits in a single block. Measured minus predicted is one.
-8. **`REGISTRY` additions.**
-   - `op: "bandwidth"`, with a `method` field: `mirror` (changed leaf records plus root) or `proof_fetch` (a downloaded path). For these rows `bytes` is the per-update or per-proof size and `wall_us` is null.
+8. **`REGISTRY` bandwidth rows.** `op: "bandwidth"` rows carry a `method` (rule 18), `phase: "model"` and `wall_us: null`.
 
 ## Overrides
 
@@ -139,7 +142,7 @@ Items 9 onward override the numbered items above wherever they conflict.
 17. **Chain cells** (issuer, revocation, combined (8,10)) carry their actual `population` and `roots_source: "circuit"`. Cells staged against a registry roots file say `roots_source: "registry"`.
 18. **`REGISTRY` op names.**
     - `path_verify` times a wallet-side path re-hash.
-    - `root_recompute` is a full root recomputation, if measured.
+    - `root_recompute` is a full root recomputation.
     - Bandwidth `method` is `mirror_upper` (changed records), `mirror_min` (k·32 + 32 B) or `proof_fetch`.
     - `bytes` is the total for that k; `bytes_per_update` = `bytes / k`.
     - Proof-fetch bytes are computed at the labelled population and depth.
