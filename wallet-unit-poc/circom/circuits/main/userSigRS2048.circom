@@ -3,4 +3,4 @@ pragma circom 2.2.3;
 
 include "../userSig.circom";
 
-component main {public[challenge]} = UserSigRSA256(1536, 121, 17);
+component main {public[challenge]} = UserSigRSA256(64, 121, 17);

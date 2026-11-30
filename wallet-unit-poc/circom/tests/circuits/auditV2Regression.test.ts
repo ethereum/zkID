@@ -23,6 +23,7 @@ import {
 } from "@zk-email/helpers/dist/binaryFormat";
 
 const MAX_MESSAGE_LENGTH = 1536;
+const USER_SIG_MESSAGE_LENGTH = 64;
 const MAX_SERIAL_LEN = 20;
 const N_BITS = 121;
 const K_LIMBS_USER = 17;
@@ -178,7 +179,7 @@ describe("Audit v2 regression suite", function () {
       const message = Buffer.concat([appIdBytes, tail]);
       const [padded, paddedLen] = sha256Pad(
         new Uint8Array(message),
-        MAX_MESSAGE_LENGTH
+        USER_SIG_MESSAGE_LENGTH
       );
       assert.ok(
         paddedLen <= 64,
@@ -198,7 +199,7 @@ describe("Audit v2 regression suite", function () {
       userSigCircuit = await circomkit.WitnessTester("userSigRS2048", {
         file: "userSig",
         template: "UserSigRSA256",
-        params: [MAX_MESSAGE_LENGTH, N_BITS, K_LIMBS_USER],
+        params: [USER_SIG_MESSAGE_LENGTH, N_BITS, K_LIMBS_USER],
       });
       const { publicKey, privateKey } = generateKeyPairSync("rsa", {
         modulusLength: USER_MODULUS_BITS,

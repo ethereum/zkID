@@ -132,8 +132,8 @@ fn split_inputs_have_expected_structure() {
     );
     assert_eq!(
         user_sig["tbs"].as_array().unwrap().len(),
-        1536,
-        "tbs length (maxMessageLength=1536)"
+        64,
+        "tbs length (maxMessageLength=64)"
     );
     assert_eq!(
         user_sig["userPkLimbs"].as_array().unwrap().len(),
@@ -274,8 +274,8 @@ fn split_inputs_rs4096_have_expected_structure() {
     );
     assert_eq!(
         user_sig["tbs"].as_array().unwrap().len(),
-        1536,
-        "tbs length (maxMessageLength=1536)"
+        64,
+        "tbs length (maxMessageLength=64)"
     );
     assert_eq!(
         user_sig["userPkLimbs"].as_array().unwrap().len(),
