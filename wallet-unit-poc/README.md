@@ -11,6 +11,7 @@ This PoC currently supports the following credential formats:
 | --- | --- | --- |
 | **SD-JWT** (ES256) | Implemented | [openac-sdk](./openac-sdk/README.md) |
 | **mDOC / mDL** (ISO 18013-5) | Implemented | [circom/docs/mdoc-spec.md](./circom/docs/mdoc-spec.md) |
+| **JSON-LD VC** (Data Integrity, ES256) | Implemented | [ecdsa-spartan2/JSONLD.md](./ecdsa-spartan2/JSONLD.md) |
 
 ### Call for Feedback
 

@@ -45,7 +45,7 @@ The proofs use Spartan2 with Hyrax commitments. The circuits are written in Circ
 | [`specs/`](./specs) | Protocol specifications: `1/OPENAC`, `2/ZK-PROOF-OF-PERSONHOOD` and `3/ZK-AGE-VERIFICATION`. All three have status `raw`. |
 | [`generalized-predicates/`](./generalized-predicates) | Design note for predicate proofs over credential attributes. |
 | [`revocation/`](./revocation) | Design notes on privacy-preserving revocation and the LeanIMT+ Merkle tree. |
-| [`wallet-unit-poc/circom/`](./wallet-unit-poc/circom) | The circuits: `jwt.circom`, `mdoc.circom`, `show.circom` and their components. |
+| [`wallet-unit-poc/circom/`](./wallet-unit-poc/circom) | The circuits: `jwt.circom`, `mdoc.circom`, `jsonld.circom`, `show.circom` and their components. |
 | [`wallet-unit-poc/ecdsa-spartan2/`](./wallet-unit-poc/ecdsa-spartan2) | Rust prover and verifier with a command-line interface, and the desktop benchmarks. |
 | [`wallet-unit-poc/openac-sdk/`](./wallet-unit-poc/openac-sdk) | TypeScript SDK for holders and verifiers. |
 | [`wallet-unit-poc/mobile/`](./wallet-unit-poc/mobile) | Flutter wallet proof of concept for iOS and Android. |
@@ -62,6 +62,7 @@ The same construction is implemented for several credential formats and several 
 | --- | --- | --- | --- |
 | SD-JWT | SD-JWT signed with ES256 (ECDSA P-256) | `main`: circuits, Rust CLI, SDK, mobile app, web demo | Released in v5.0.0 |
 | mdoc / mDL | ISO/IEC 18013-5 mobile driving licence | `main`: circuits and Rust CLI. See [`mdoc-spec.md`](./wallet-unit-poc/circom/docs/mdoc-spec.md) | Released in v5.0.0. Pull request [#107](https://github.com/ethereum/zkID/pull/107) (open) fixes linked verification of mdoc presentations. |
+| JSON-LD VC | W3C VC in JSON-LD with a Data Integrity proof: ES256 (ECDSA P-256) over the canonical N-Quads, as an RFC 7797 JWS | Branch [`feat/jsonld-prepare-circuit`](https://github.com/ethereum/zkID/tree/feat/jsonld-prepare-circuit): circuits and Rust CLI. See [`JSONLD.md`](./wallet-unit-poc/ecdsa-spartan2/JSONLD.md) and [`jsonld-constraints.md`](./wallet-unit-poc/circom/docs/jsonld-constraints.md) | On a branch, not in `main`. The circuit does not check the proof options. |
 | RSA X.509 certificate | Certificate chain with RSA-2048 or RSA-4096, and a user signature with RSA-2048 | Branch [`RSA-X.509-Cert`](https://github.com/ethereum/zkID/tree/RSA-X.509-Cert), with prebuilt circuits, keys and bindings in the release "RSA-X.509-Cert (latest build)" | On a branch, not in `main`. Used by the Taiwan Citizen Digital Certificate examples for [web](https://github.com/ethereum/openac-taiwan-citizen-digital-certificate-web-example), [iOS](https://github.com/privacy-ethereum/openac-taiwan-citizen-digital-certificate-ios-example) and [Android](https://github.com/privacy-ethereum/openac-taiwan-citizen-digital-certificate-android-example). |
 | RS256 JWT | Standalone RSA-2048 and RSA-4096 signature verification | See [`RSA_REFERENCE.md`](./wallet-unit-poc/RSA_REFERENCE.md) | Reference only. These circuits are not linked to Show and cannot be re-randomised. |
 | Issuer hiding and revocation | SD-JWT | Branch [`feat/revocation-and-issuer-hiding`](https://github.com/ethereum/zkID/tree/feat/revocation-and-issuer-hiding) | In development, not merged. |
@@ -72,7 +73,7 @@ The SD-JWT Prepare circuit comes in four sizes, labelled 1k, 2k, 4k and 8k, for 
 
 | Platform | Path | Notes |
 | --- | --- | --- |
-| Command line (Rust) | [`wallet-unit-poc/ecdsa-spartan2/`](./wallet-unit-poc/ecdsa-spartan2) | Setup, prove, re-randomise, verify and benchmark, for SD-JWT and mdoc. |
+| Command line (Rust) | [`wallet-unit-poc/ecdsa-spartan2/`](./wallet-unit-poc/ecdsa-spartan2) | Setup, prove, re-randomise, verify and benchmark, for SD-JWT, mdoc and JSON-LD. |
 | Node.js and browser (TypeScript) | [`wallet-unit-poc/openac-sdk/`](./wallet-unit-poc/openac-sdk) | SD-JWT only. Node 18 or later; the browser build uses WebAssembly. |
 | iOS and Android (Flutter) | [`wallet-unit-poc/mobile/`](./wallet-unit-poc/mobile) | SD-JWT. Uses the Rust prover through mopro bindings. Has a walk-through screen and a benchmark screen. |
 | Browser demo | [`wallet-unit-poc/web-demo/`](./wallet-unit-poc/web-demo) | SD-JWT. Runs the prover in WebAssembly. |
