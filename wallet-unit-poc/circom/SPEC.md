@@ -157,6 +157,9 @@ circuit, never supplied by the prover:
 `p3 + 35 <= 210`, `q + 28 <= 493` and `e + 93 <= 847`, so the walk reads only
 the first 1024 bytes of `issuerTbs`. The modulus INTEGER and the 93 bytes read
 from `e` are bounded by `actualIssuerTbsLength` through `AssertSliceInTBS`.
+The modulus INTEGER is read by one shift of the first 768 bytes
+(`ExtractModulusShift`), which also enforces that its offset plus 261 is at most
+768, since the shift is a rotation.
 
 `actualIssuerTbsLength` is bound to the length the TBS declares in its own
 outer header (`issuerTbs[2..4]` + 4), so those bounds refer to the signed TBS
@@ -222,4 +225,5 @@ whose secrecy rests on the RSA private key never leaving the card.
 - `circuits/components/smtVerifierP256.circom` — SMT verifier with Poseidon-P256 hash
 - `circuits/components/poseidonP256.circom` — Poseidon hash over secq256r1
 - `circuits/components/pkCommit.circom` — `ChunkedPoseidonP256` for `pkCommit`
-- `circuits/utils/utils.circom` — cert parsing helpers (`VerifySerialNumber`, `VerifyValidity`, `LocateModulus`, `VerifyKeyUsage`, `ExtractModulus`, `PackBytes`, `PoseidonBytes`)
+- `circuits/utils/utils.circom` — cert parsing helpers (`VerifySerialNumber`, `VerifyValidity`, `LocateModulus`, `VerifyKeyUsage`, `PackBytes`, `PoseidonBytes`)
+- `circuits/utils/extractModulusShift.circom` — modulus extraction (`ExtractModulusShift`)
