@@ -5,6 +5,8 @@ on:
         branches:
             - main
             - RSA-X.509-Cert
+        tags:
+            - "RSA-X.509-Cert-v*"
         paths:
             - "wallet-unit-poc/spartan2-wasm/**"
             - "wallet-unit-poc/web/**"
@@ -215,8 +217,8 @@ jobs:
             # Playwright's ephemeral Chromium context in CI.
 
     publish-wasm:
-        needs: wasm-crate-tests
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/RSA-X.509-Cert')
+        needs: [wasm-crate-tests, web-app]
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/RSA-X.509-Cert-v'))
         runs-on: ubuntu-latest
 
         permissions:
@@ -245,9 +247,10 @@ jobs:
             - name: Upload wasm artifacts to GitHub Release
               uses: softprops/action-gh-release@v2
               with:
-                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert-latest' }}
-                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert (latest build)' }}
+                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
+                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
                   make_latest: false
+                  overwrite_files: false
                   files: |
                       wallet-unit-poc/spartan2-wasm/pkg/spartan2_wasm.js.gz
                       wallet-unit-poc/spartan2-wasm/pkg/spartan2_wasm_bg.wasm.gz

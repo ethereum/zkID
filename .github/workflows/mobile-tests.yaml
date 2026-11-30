@@ -9,6 +9,8 @@ on:
         branches:
             - main
             - RSA-X.509-Cert
+        tags:
+            - "RSA-X.509-Cert-v*"
         paths:
             - "wallet-unit-poc/mobile/**"
             - "wallet-unit-poc/ecdsa-spartan2/**"
@@ -136,7 +138,9 @@ jobs:
               run: cd wallet-unit-poc/mobile/flutter && flutter build ios --simulator --no-codesign
 
     build-ios-bindings:
-        needs: compile-circuits
+        needs: [compile-circuits, mobile-tests, build-ios]
+        # Tests stay non-blocking off tags; a tag release needs them green.
+        if: ${{ !cancelled() && needs.compile-circuits.result == 'success' && (!startsWith(github.ref, 'refs/tags/') || (needs.mobile-tests.result == 'success' && needs.build-ios.result == 'success')) }}
         runs-on: macos-latest
 
         permissions:
@@ -170,31 +174,35 @@ jobs:
                   zip -r MoproBindings.xcframework.zip MoproBindings.xcframework
 
             - name: Upload release xcframework to GitHub Release
-              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/RSA-X.509-Cert')
+              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/RSA-X.509-Cert-v'))
               uses: softprops/action-gh-release@v2
               with:
-                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert-latest' }}
-                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert (latest build)' }}
+                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
+                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
                   make_latest: false
+                  overwrite_files: false
                   files: |
                       wallet-unit-poc/mobile/MoproiOSBindings/MoproBindings.xcframework.zip
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Upload release swift to GitHub Release
-              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/RSA-X.509-Cert')
+              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/RSA-X.509-Cert-v'))
               uses: softprops/action-gh-release@v2
               with:
-                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert-latest' }}
-                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert (latest build)' }}
+                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
+                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
                   make_latest: false
+                  overwrite_files: false
                   files: |
                       wallet-unit-poc/mobile/MoproiOSBindings/mopro.swift
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     build-android-bindings:
-        needs: compile-circuits
+        needs: [compile-circuits, mobile-tests, build-ios]
+        # Tests stay non-blocking off tags; a tag release needs them green.
+        if: ${{ !cancelled() && needs.compile-circuits.result == 'success' && (!startsWith(github.ref, 'refs/tags/') || (needs.mobile-tests.result == 'success' && needs.build-ios.result == 'success')) }}
         runs-on: ubuntu-latest
 
         permissions:
@@ -230,12 +238,13 @@ jobs:
                   zip -r MoproAndroidBindings.zip MoproAndroidBindings
 
             - name: Upload release assets to GitHub Release
-              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/RSA-X.509-Cert')
+              if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/RSA-X.509-Cert-v'))
               uses: softprops/action-gh-release@v2
               with:
-                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert-latest' }}
-                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || 'RSA-X.509-Cert (latest build)' }}
+                  tag_name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
+                  name: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref_name }}
                   make_latest: false
+                  overwrite_files: false
                   files: |
                       wallet-unit-poc/mobile/MoproAndroidBindings.zip
               env:

@@ -67,8 +67,14 @@ jobs:
                   done
                   echo "circuits_changed=$changed" >> "$GITHUB_OUTPUT"
 
+            - name: Fail tagged release on out-of-sync circuit artifacts
+              if: steps.check-artifacts.outputs.circuits_changed == 'true' && startsWith(github.ref, 'refs/tags/')
+              run: |
+                  echo "::error::The committed cpp/dat files in wallet-unit-poc/ecdsa-spartan2/circuits/ are out of sync with the compiled output. Update them on the branch and tag the new commit."
+                  exit 1
+
             - name: Open PR to update circuit artifacts
-              if: steps.check-artifacts.outputs.circuits_changed == 'true'
+              if: steps.check-artifacts.outputs.circuits_changed == 'true' && !startsWith(github.ref, 'refs/tags/')
               run: |
                   set -euo pipefail
                   TARGET_BRANCH="${{ github.head_ref || github.ref_name }}"
