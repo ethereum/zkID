@@ -2,6 +2,7 @@ pragma circom 2.2.3;
 
 include "rs256.circom";
 include "components/pkCommit.circom";
+include "utils/extractModulusShift.circom";
 
 /// @title CertChainRSA256
 /// @notice Circuit A of the CertChain + UserSig pair. Proves: "I hold a
@@ -97,10 +98,19 @@ template CertChainRSA256(
 
     var serialValueOff = 11;
 
-    VerifySerialNumber(maxMessageLength, maxSerialNumberLength, serialValueOff)(
-        issuerTbs,
-        serialNumber
+    // The serial lies in the first serialValueOff + maxSerialNumberLength
+    // bytes, so only those are passed in: VerifySerialNumber's cost grows with
+    // the number of bytes it can select from.
+    var serialWindow = serialValueOff + maxSerialNumberLength;
+    component serialCheck = VerifySerialNumber(
+        serialWindow,
+        maxSerialNumberLength,
+        serialValueOff
     );
+    for (var i = 0; i < serialWindow; i++) {
+        serialCheck.cert[i] <== issuerTbs[i];
+    }
+    serialCheck.target <== serialNumber;
 
     // Validity: offset derived from the DER structure, no prover input.
     // Every read stays inside issuerTbs[0..256), which the pinned 0x30 0x82
@@ -133,28 +143,20 @@ template CertChainRSA256(
     // in the SHA-256 padding after it.
     AssertSliceInTBS()(tbsModulusTagOffset + 261, 93, actualIssuerTbsLength);
 
-    // DER prefix for an unsigned 2048-bit RSA modulus INTEGER:
-    //   [0x02, 0x82, 0x01, 0x01, 0x00]
-    // = tag + long-form length-of-length + 2-byte length=257 + sign byte.
-    // Bytes +1..+4 are pinned here; the +0 tag is checked by ExtractModulus.
-    var modPrefixBytes[4] = [0x82, 0x01, 0x01, 0x00];
-    component modPrefixCheck[4];
-    for (var i = 0; i < 4; i++) {
-        modPrefixCheck[i] = ItemAtIndex(maxMessageLength);
-        modPrefixCheck[i].in <== issuerTbs;
-        modPrefixCheck[i].index <== tbsModulusTagOffset + 1 + i;
-        modPrefixCheck[i].out === modPrefixBytes[i];
-    }
-
     signal tbsModulusOffset <== tbsModulusTagOffset + 5;
     AssertSliceInTBS()(tbsModulusOffset, modulusBytes, actualIssuerTbsLength);
 
+    // One shift brings the modulus INTEGER to index 0, pins its DER header
+    // [0x02, 0x82, 0x01, 0x01, 0x00] (an unsigned 2048-bit modulus) and packs
+    // the 256 modulus bytes. LocateModulus puts the tag at most at 493, so the
+    // INTEGER ends inside the first 768 bytes.
+    component extract = ExtractModulusShift(768, n, kUser, modulusBitsUser);
+    for (var i = 0; i < 768; i++) {
+        extract.in[i] <== issuerTbs[i];
+    }
+    extract.modulusTagOffset <== tbsModulusTagOffset;
     signal userRsaExtractedModulus[kUser];
-    ExtractModulus(maxMessageLength, n, kUser, modulusBitsUser)(
-        issuerTbs,
-        tbsModulusOffset,
-        tbsModulusTagOffset
-    ) ==> userRsaExtractedModulus;
+    userRsaExtractedModulus <== extract.out;
 
     CertRSA256Verify(maxMessageLength, n, kIssuer)(
         issuerTbs,
