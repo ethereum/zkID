@@ -217,7 +217,7 @@ jobs:
             # Playwright's ephemeral Chromium context in CI.
 
     publish-wasm:
-        needs: wasm-crate-tests
+        needs: [wasm-crate-tests, web-app]
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/RSA-X.509-Cert-v'))
         runs-on: ubuntu-latest
 

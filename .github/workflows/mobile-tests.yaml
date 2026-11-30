@@ -138,7 +138,9 @@ jobs:
               run: cd wallet-unit-poc/mobile/flutter && flutter build ios --simulator --no-codesign
 
     build-ios-bindings:
-        needs: compile-circuits
+        needs: [compile-circuits, mobile-tests, build-ios]
+        # Tests stay non-blocking off tags; a tag release needs them green.
+        if: ${{ !cancelled() && needs.compile-circuits.result == 'success' && (!startsWith(github.ref, 'refs/tags/') || (needs.mobile-tests.result == 'success' && needs.build-ios.result == 'success')) }}
         runs-on: macos-latest
 
         permissions:
@@ -198,7 +200,9 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     build-android-bindings:
-        needs: compile-circuits
+        needs: [compile-circuits, mobile-tests, build-ios]
+        # Tests stay non-blocking off tags; a tag release needs them green.
+        if: ${{ !cancelled() && needs.compile-circuits.result == 'success' && (!startsWith(github.ref, 'refs/tags/') || (needs.mobile-tests.result == 'success' && needs.build-ios.result == 'success')) }}
         runs-on: ubuntu-latest
 
         permissions:
