@@ -1,5 +1,5 @@
 import { strict as assert } from "assert";
-import type { WitnessTester } from "circomkit";
+import type { CircuitSignals, WitnessTester } from "circomkit";
 import { p256 } from "@noble/curves/p256";
 import { Field } from "@noble/curves/abstract/modular";
 import { sha256Pad } from "@zk-email/helpers";
@@ -106,13 +106,13 @@ export function withDoc(
  */
 export async function expectFailIn(
   circuit: WitnessTester<any, any>,
-  inputs: unknown,
+  inputs: CircuitSignals,
   template: RegExp,
   main = "JSONLD",
 ): Promise<void> {
   let msg = "";
   try {
-    await circuit.calculateWitness(inputs as any);
+    await circuit.calculateWitness(inputs);
   } catch (e) {
     msg = String(e);
   }

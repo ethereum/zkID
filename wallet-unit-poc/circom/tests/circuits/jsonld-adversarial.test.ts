@@ -1,5 +1,5 @@
 import { strict as assert } from "assert";
-import type { WitnessTester } from "circomkit";
+import type { CircuitSignals, WitnessTester } from "circomkit";
 import { p256 } from "@noble/curves/p256";
 import { Field } from "@noble/curves/abstract/modular";
 import { sha256 } from "@noble/hashes/sha2";
@@ -77,18 +77,18 @@ describe("jsonld-adversarial", () => {
       "main.deviceKeyY",
     ]);
 
-  async function accept(inputs: unknown): Promise<bigint[]> {
-    const w = await circuit.calculateWitness(inputs as any);
+  async function accept(inputs: CircuitSignals): Promise<bigint[]> {
+    const w = await circuit.calculateWitness(inputs);
     await circuit.expectConstraintPass(w);
     return w;
   }
 
   /** Witness generation must throw, or the constraint system must be unsatisfied. */
-  async function reject(inputs: unknown, template?: RegExp): Promise<void> {
+  async function reject(inputs: CircuitSignals, template?: RegExp): Promise<void> {
     if (template) return expectFailIn(circuit, inputs, template);
     let w: bigint[];
     try {
-      w = await circuit.calculateWitness(inputs as any);
+      w = await circuit.calculateWitness(inputs);
     } catch (e) {
       // A malformed test input must not pass as a rejection: only a circuit failure counts.
       assert.match(String(e), /Assert Failed|Error in template/, `not a circuit failure: ${e}`);
@@ -575,7 +575,7 @@ describe("jsonld-adversarial", () => {
         ]) {
           let w: bigint[] | undefined;
           try {
-            w = await circuit.calculateWitness(set(one.inputs) as any);
+            w = await circuit.calculateWitness(set(one.inputs));
           } catch (e) {
             assert.match(String(e), /Assert Failed|Error in template/, `not a circuit failure: ${e}`);
             continue;

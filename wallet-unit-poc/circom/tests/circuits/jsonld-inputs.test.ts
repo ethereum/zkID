@@ -1,11 +1,18 @@
 import { strict as assert } from "assert";
-import { buildJsonLdPrepareInputs, claimIdentifierHash, normalizeJsonLdValue, JSONLD_BASE, JSONLD_FORMAT } from "../../src/jsonld/build-inputs.ts";
+import {
+  buildJsonLdPrepareInputs,
+  claimIdentifierHash,
+  normalizeJsonLdValue,
+  JSONLD_BASE,
+  JSONLD_FORMAT,
+  type JsonLdClaimRequest,
+} from "../../src/jsonld/build-inputs.ts";
 import { FIXTURE_NQUADS, FIXTURE_PROOF_NQUADS, loadTestIssuer, proofHashOf, signJsonLd } from "../../src/jsonld/test-fixture.ts";
 import { hashClaimName } from "../common/claim-identity.ts";
 
 const issuer = loadTestIssuer();
 
-function build(nquads: string, claims = [{ name: "dateOfBirth", format: JSONLD_FORMAT.isoDate }]) {
+function build(nquads: string, claims: JsonLdClaimRequest[] = [{ name: "dateOfBirth", format: JSONLD_FORMAT.isoDate }]) {
   const proofHash = proofHashOf(FIXTURE_PROOF_NQUADS());
   return buildJsonLdPrepareInputs({
     nquads,
