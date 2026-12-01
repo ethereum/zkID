@@ -79,6 +79,9 @@ template SMTVerifierP256(nLevels) {
     for (i = 0; i < nLevels; i++) smtLevIns.siblings[i] <== siblings[i];
     smtLevIns.enabled <== enabled;
 
+    // isOld0 is 0 or 1.
+    isOld0 * (isOld0 - 1) === 0;
+
     component sm[nLevels];
     for (i = 0; i < nLevels; i++) {
         sm[i] = SMTVerifierSM();
