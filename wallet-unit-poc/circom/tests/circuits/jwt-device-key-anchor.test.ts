@@ -5,7 +5,7 @@ import { p256 } from "@noble/curves/nist.js";
 import { circomkit } from "../common/index.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { base64urlToBigInt, bigintToBase64url } from "../../src/utils.ts";
-import { witnessIndices } from "../common/witness-signals.ts";
+import { witnessValues } from "../common/witness-signals.ts";
 
 // Swarm finding 1789506251: alternate signed device-key anchor.
 //
@@ -23,8 +23,8 @@ function attackerJwk() {
 }
 
 async function keyBinding(circuit: WitnessTester<any, any>, w: bigint[]) {
-  const [x, y] = await witnessIndices(circuit, ["main.KeyBindingX", "main.KeyBindingY"]);
-  return { x: w[x], y: w[y] };
+  const [x, y] = await witnessValues(circuit, w, ["main.KeyBindingX", "main.KeyBindingY"]);
+  return { x, y };
 }
 
 describe("CountPatternOccurrences", () => {
