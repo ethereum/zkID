@@ -106477,15 +106477,24 @@ assert(!(ctx->componentMemory[mySubcomponents[cmp_index_ref]].inputCounter));
 SMTLevIns_164_run(mySubcomponents[cmp_index_ref],ctx);
 }
 {
+Fr_sub(&expaux[2],&signalValues[mySignalStart + 132],&circuitConstants[2]); // line circom 83
+Fr_mul(&expaux[1],&signalValues[mySignalStart + 132],&expaux[2]); // line circom 83
+{{
+Fr_eq(&expaux[0],&expaux[1],&circuitConstants[1]); // line circom 83
+}}
+if (!Fr_isTrue(&expaux[0])) std::cout << "Failed assert in template/function " << myTemplateName << " line 83. " <<  "Followed trace of components: " << ctx->getTrace(myId) << std::endl;
+assert(Fr_isTrue(&expaux[0]));
+}
+{
 PFrElement aux_dest = &lvar[1];
 // load src
 // end load src
 Fr_copy(aux_dest,&circuitConstants[1]);
 }
-Fr_lt(&expaux[0],&lvar[1],&circuitConstants[56]); // line circom 83
+Fr_lt(&expaux[0],&lvar[1],&circuitConstants[56]); // line circom 86
 while(Fr_isTrue(&expaux[0])){
 {{
-Fr_eq(&expaux[0],&lvar[1],&circuitConstants[1]); // line circom 85
+Fr_eq(&expaux[0],&lvar[1],&circuitConstants[1]); // line circom 88
 }}
 if(Fr_isTrue(&expaux[0])){
 {
@@ -106549,7 +106558,7 @@ uint cmp_index_ref = 5;
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 12];
 // load src
-Fr_sub(&expaux[0],&circuitConstants[2],&signalValues[mySignalStart + 0]); // line circom 90
+Fr_sub(&expaux[0],&circuitConstants[2],&signalValues[mySignalStart + 0]); // line circom 93
 // end load src
 Fr_copy(aux_dest,&expaux[0]);
 }
@@ -106565,7 +106574,7 @@ uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 5);
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 8];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 92
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 95
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 // end load src
@@ -106582,7 +106591,7 @@ uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 5);
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 9];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 93
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 96
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 // end load src
@@ -106599,7 +106608,7 @@ uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 5);
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 11];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 94
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 97
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 // end load src
@@ -106616,7 +106625,7 @@ uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 5);
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 10];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 95
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 98
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 // end load src
@@ -106633,7 +106642,7 @@ uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 5);
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 12];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 96
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 99
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 cmp_index_ref_load = ((1 * Fr_toInt(&expaux[0])) + 5);
 // end load src
@@ -106693,28 +106702,28 @@ SMTVerifierSM_165_run(mySubcomponents[cmp_index_ref],ctx);
 {
 PFrElement aux_dest = &lvar[1];
 // load src
-Fr_add(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 83
+Fr_add(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 86
 // end load src
 Fr_copy(aux_dest,&expaux[0]);
 }
-Fr_lt(&expaux[0],&lvar[1],&circuitConstants[56]); // line circom 83
+Fr_lt(&expaux[0],&lvar[1],&circuitConstants[56]); // line circom 86
 }
 {
 cmp_index_ref_load = 132;
 cmp_index_ref_load = 132;
 cmp_index_ref_load = 132;
 cmp_index_ref_load = 132;
-Fr_add(&expaux[3],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 4],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 2]); // line circom 102
+Fr_add(&expaux[3],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 4],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 2]); // line circom 105
 cmp_index_ref_load = 132;
 cmp_index_ref_load = 132;
-Fr_add(&expaux[2],&expaux[3],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 3]); // line circom 102
+Fr_add(&expaux[2],&expaux[3],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 3]); // line circom 105
 cmp_index_ref_load = 132;
 cmp_index_ref_load = 132;
-Fr_add(&expaux[1],&expaux[2],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 1]); // line circom 102
+Fr_add(&expaux[1],&expaux[2],&ctx->signalValues[ctx->componentMemory[mySubcomponents[132]].signalStart + 1]); // line circom 105
 {{
-Fr_eq(&expaux[0],&expaux[1],&circuitConstants[2]); // line circom 102
+Fr_eq(&expaux[0],&expaux[1],&circuitConstants[2]); // line circom 105
 }}
-if (!Fr_isTrue(&expaux[0])) std::cout << "Failed assert in template/function " << myTemplateName << " line 102. " <<  "Followed trace of components: " << ctx->getTrace(myId) << std::endl;
+if (!Fr_isTrue(&expaux[0])) std::cout << "Failed assert in template/function " << myTemplateName << " line 105. " <<  "Followed trace of components: " << ctx->getTrace(myId) << std::endl;
 assert(Fr_isTrue(&expaux[0]));
 }
 {
@@ -106723,7 +106732,7 @@ PFrElement aux_dest = &lvar[1];
 // end load src
 Fr_copy(aux_dest,&circuitConstants[217]);
 }
-Fr_neq(&expaux[0],&lvar[1],&circuitConstants[348]); // line circom 105
+Fr_neq(&expaux[0],&lvar[1],&circuitConstants[348]); // line circom 108
 while(Fr_isTrue(&expaux[0])){
 {
 uint cmp_index_ref = ((1 * Fr_toInt(&lvar[1])) + 133);
@@ -106868,7 +106877,7 @@ SMTVerifierLevelP256_169_run(mySubcomponents[cmp_index_ref],ctx);
 }
 }
 {{
-Fr_eq(&expaux[0],&lvar[1],&circuitConstants[217]); // line circom 119
+Fr_eq(&expaux[0],&lvar[1],&circuitConstants[217]); // line circom 122
 }}
 if(Fr_isTrue(&expaux[0])){
 {
@@ -106906,11 +106915,11 @@ SMTVerifierLevelP256_169_run(mySubcomponents[cmp_index_ref],ctx);
 {
 PFrElement aux_dest = &lvar[1];
 // load src
-Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 105
+Fr_sub(&expaux[0],&lvar[1],&circuitConstants[2]); // line circom 108
 // end load src
 Fr_copy(aux_dest,&expaux[0]);
 }
-Fr_neq(&expaux[0],&lvar[1],&circuitConstants[348]); // line circom 105
+Fr_neq(&expaux[0],&lvar[1],&circuitConstants[348]); // line circom 108
 }
 {
 uint cmp_index_ref = 261;
@@ -106954,7 +106963,7 @@ uint cmp_index_ref = 262;
 {
 PFrElement aux_dest = &ctx->signalValues[ctx->componentMemory[mySubcomponents[cmp_index_ref]].signalStart + 2];
 // load src
-Fr_sub(&expaux[0],&circuitConstants[2],&signalValues[mySignalStart + 132]); // line circom 133
+Fr_sub(&expaux[0],&circuitConstants[2],&signalValues[mySignalStart + 132]); // line circom 136
 // end load src
 Fr_copy(aux_dest,&expaux[0]);
 }
@@ -106993,9 +107002,9 @@ MultiAND_171_run(mySubcomponents[cmp_index_ref],ctx);
 cmp_index_ref_load = 262;
 cmp_index_ref_load = 262;
 {{
-Fr_eq(&expaux[0],&ctx->signalValues[ctx->componentMemory[mySubcomponents[262]].signalStart + 0],&circuitConstants[1]); // line circom 137
+Fr_eq(&expaux[0],&ctx->signalValues[ctx->componentMemory[mySubcomponents[262]].signalStart + 0],&circuitConstants[1]); // line circom 140
 }}
-if (!Fr_isTrue(&expaux[0])) std::cout << "Failed assert in template/function " << myTemplateName << " line 137. " <<  "Followed trace of components: " << ctx->getTrace(myId) << std::endl;
+if (!Fr_isTrue(&expaux[0])) std::cout << "Failed assert in template/function " << myTemplateName << " line 140. " <<  "Followed trace of components: " << ctx->getTrace(myId) << std::endl;
 assert(Fr_isTrue(&expaux[0]));
 }
 {
