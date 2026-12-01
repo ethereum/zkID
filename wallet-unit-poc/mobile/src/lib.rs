@@ -10,7 +10,7 @@ use ecdsa_spartan2::{
         reblind_with_loaded_data, try_verify_circuit, verify_circuit_with_loaded_data,
         verify_linked,
     },
-    load_verifying_key, save_keys,
+    save_keys,
     setup::{setup_circuit_keys, setup_circuit_keys_no_save},
     CircuitSize, PathConfig, PrepareCircuit, ShowCircuit, Scalar, E,
 };
