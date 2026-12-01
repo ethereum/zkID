@@ -94,7 +94,10 @@ export class Prover {
     t1 = performance.now();
     const signingInputByteLength =
       credential.b64Header.length + 1 + credential.b64Payload.length;
-    const vcSize: VcSize = selectVcSizeForSigningInput(signingInputByteLength);
+    const vcSize: VcSize = selectVcSizeForSigningInput(
+      signingInputByteLength,
+      credential.b64Payload.length,
+    );
     const jwtParams: JwtCircuitParams = JWT_PARAMS_BY_SIZE[vcSize];
     const decodeFlags = compiled.decodeFlags;
     const claimFormats = compiled.claimFormats;

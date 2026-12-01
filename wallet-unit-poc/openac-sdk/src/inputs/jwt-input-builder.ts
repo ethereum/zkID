@@ -13,6 +13,7 @@ import {
 } from "../utils.js";
 import { InputError } from "../errors.js";
 import { Credential } from "../credential.js";
+import { maxSigningInputLength } from "../sizing.js";
 import { issuerPublicKeyToPoint } from "./issuer-key.js";
 import {
   assertUnambiguousPayload,
@@ -54,10 +55,10 @@ export function buildJwtCircuitInputs(
 
   const signingInput = `${b64Header}.${b64Payload}`;
 
-  if (signingInput.length > params.maxMessageLength) {
+  if (signingInput.length > maxSigningInputLength(params)) {
     throw new InputError(
       "PARAMS_EXCEEDED",
-      `Message length (${signingInput.length}) exceeds maxMessageLength (${params.maxMessageLength})`,
+      `Message length (${signingInput.length}) exceeds the signing input limit (${maxSigningInputLength(params)}) for maxMessageLength ${params.maxMessageLength}`,
     );
   }
 

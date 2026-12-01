@@ -47,6 +47,8 @@ describe("JWT 2k PayloadExtractor SHA-256 padding", () => {
     { raw: 1503, padded: 1536, paddingHasPeriod: true },
     { raw: 1504, padded: 1536 },
     { raw: 1975, padded: 1984 },
+    { raw: 1976, padded: 2048 },
+    { raw: 2039, padded: 2048 },
   ];
 
   for (const { raw, padded, paddingHasPeriod = false } of cases) {
@@ -72,13 +74,11 @@ describe("JWT 2k PayloadExtractor SHA-256 padding", () => {
     assert.match(diagnostic, new RegExp(`Error in template PayloadExtractor_\\d+ line: ${periodCheckLine}\\n`));
   });
 
-  it("rejects a padded length of 2048 in the JWT 2k profile", async () => {
+  it("rejects a padded length above the JWT 2k maximum", async () => {
     const { input } = signingFixture(1976);
-    assert.strictEqual(input.messageLength, MAX_MESSAGE_LENGTH);
-    assert.strictEqual(input.message.filter((byte) => byte === PERIOD).length, 1);
+    input.messageLength = MAX_MESSAGE_LENGTH + 1;
 
     const diagnostic = await circuit.expectFail(input);
-    assert.match(diagnostic, /Error in template Num2Bits_\d+ line:/);
-    assert.match(diagnostic, /Error in template PayloadExtractor_\d+ line:/);
+    assert.match(diagnostic, /Error in template AssertZeroPadding_\d+ line:/);
   });
 });
