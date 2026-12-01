@@ -225,6 +225,10 @@ describe("Utils", () => {
       const result = stringToPaddedBigIntArray("AB", 4);
       expect(result).toEqual([65n, 66n, 0n, 0n]);
     });
+
+    it("should emit UTF-8 bytes for non-ASCII characters", () => {
+      expect(stringToPaddedBigIntArray("é", 4)).toEqual([0xc3n, 0xa9n, 0n, 0n]);
+    });
   });
 
   describe("encodeClaims", () => {
@@ -235,6 +239,12 @@ describe("Utils", () => {
       expect(claimLengths[1]).toBe(0n);
       expect(claimArray[0]![0]).toBe(104n);
       expect(claimArray[1]![0]).toBe(0n);
+    });
+
+    it("should report the UTF-8 byte length of a claim", () => {
+      const { claimLengths } = encodeClaims(["héllo"], 1, 128);
+
+      expect(claimLengths[0]).toBe(6n);
     });
   });
 

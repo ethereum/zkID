@@ -107,7 +107,7 @@ export function uint8ArrayToBigIntArray(data: Uint8Array): bigint[] {
 }
 
 export function stringToPaddedBigIntArray(s: string, padLength: number): bigint[] {
-  const values = Array.from(s, (char) => BigInt(char.charCodeAt(0)));
+  const values = Array.from(utf8Encode(s), (byte) => BigInt(byte));
   while (values.length < padLength) {
     values.push(0n);
   }
@@ -175,7 +175,7 @@ export function encodeClaims(
       claimArray[i]![j] = BigInt(paddedBytes[j]!);
     }
 
-    claimLengths[i] = BigInt(claim.length);
+    claimLengths[i] = BigInt(utf8Bytes.length);
   }
 
   return { claimArray, claimLengths };
