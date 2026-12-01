@@ -36,12 +36,14 @@ template HeaderPayloadExtractor(
     signal period <== ItemAtIndex(maxMessageLength)(message, periodIndex);
     period === 46;
 
-    // Assert that period is unique
-    signal periodCount <== CountCharOccurrences(maxMessageLength)(message, 46);
-    periodCount === 1;
-
     // Find the real message length
-    signal realMessageLength <== FindRealMessageLength(maxMessageLength)(message);
+    component realLength = FindRealMessageLength(maxMessageLength);
+    realLength.in <== message;
+    signal realMessageLength <== realLength.realLength;
+
+    // Period must be unique before the SHA padding (its length suffix can hold 0x2e)
+    signal periodCount <== CountCharOccurrences(maxMessageLength)(message, 46, realLength.beforeMarker);
+    periodCount === 1;
 
     // Calculate the length of the Base64 encoded header and payload
     signal b64HeaderLength <== periodIndex;
@@ -81,12 +83,14 @@ template PayloadExtractor(
     signal period <== ItemAtIndex(maxMessageLength)(message, periodIndex);
     period === 46;
 
-    // Assert that period is unique
-    signal periodCount <== CountCharOccurrences(maxMessageLength)(message, 46);
-    periodCount === 1;
-
     // Find the real message length
-    signal realMessageLength <== FindRealMessageLength(maxMessageLength)(message);
+    component realLength = FindRealMessageLength(maxMessageLength);
+    realLength.in <== message;
+    signal realMessageLength <== realLength.realLength;
+
+    // Period must be unique before the SHA padding (its length suffix can hold 0x2e)
+    signal periodCount <== CountCharOccurrences(maxMessageLength)(message, 46, realLength.beforeMarker);
+    periodCount === 1;
 
     // Calculate the length of the Base64 encoded payload
     signal b64PayloadLength <== realMessageLength - periodIndex - 1;
