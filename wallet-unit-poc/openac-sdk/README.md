@@ -234,7 +234,7 @@ Deterministic keys; JWT is sized to fit the chosen circuit slot.
 
 `expected` is an `ExpectedStatement`: `{ nonce, predicates, logicExpression, claimNormalization }`. All four come from `compilePredicateExpression` plus your own nonce. Every verify call returns `issuerKey` for the caller to check. See [Issuer trust is yours to enforce](#issuer-trust-is-yours-to-enforce).
 
-`size` is `"1k" | "2k" | "4k" | "8k"`. `precompute` auto-picks the smallest size that fits the JWT.
+`size` is `"1k" | "2k" | "4k" | "8k"`. `precompute` auto-picks the smallest size where the JWT fits both limits: signing input (`header.payload`) bytes and base64url payload characters. The limits are 1271 and 960 for `1k`, 2039 and 2000 for `2k`, 4087 and 4000 for `4k`, and 8183 and 8000 for `8k`. The signing-input limit is `maxMessageLength - 9`, which leaves room for SHA-256 padding.
 
 ## Build
 

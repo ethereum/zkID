@@ -199,7 +199,7 @@ async function generate(
   if (!credential.claims[birthdayIdx]) throw new Error("no birthday claim");
 
   const signingInputLen = credential.b64Header.length + 1 + credential.b64Payload.length;
-  const vcSize = selectVcSizeForSigningInput(signingInputLen);
+  const vcSize = selectVcSizeForSigningInput(signingInputLen, credential.b64Payload.length);
   if (vcSize !== SIZE) {
     throw new Error(`credential sizes to ${vcSize} (${signingInputLen}B), mobile needs ${SIZE}`);
   }
