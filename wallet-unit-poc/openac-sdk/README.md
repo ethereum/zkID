@@ -102,6 +102,12 @@ console.log(result.expressionResult);
 **Combinators**: `all`, `any`, `not` (nest arbitrarily)
 **Format**: inferred from value type (`Date` becomes date, numeric becomes uint, string becomes string). Override with `format: "date" | "uint" | "string"` on any predicate.
 
+**Numbers**: a `number` literal must be a safe integer (`Number.isSafeInteger`). Larger values throw; pass a `bigint` or a decimal string.
+
+**Operator by format**: ordering (`<=`, `>=`) is allowed over `uint` and `date`. `string` (and bool) claims accept `==` only. The compiler rejects other combinations, and `verify()` applies the same table to `expected.claimNormalization` and fails closed.
+
+**Sparse schemas**: the compiled `decodeFlags` and `claimFormats` run to the highest slot a predicate reads, not to the claim count. If a verifier builds `claimNormalization` by hand, it must cover every slot its predicates read; `verify()` fails when a referenced slot has no expected format.
+
 ### Precompute decides what a presentation can prove
 
 `precompute()` runs the JWT circuit once and caches the claim values it normalized. `present()` reuses that cache, so the predicates passed to `precompute()` fix what later presentations can evaluate:
@@ -158,6 +164,11 @@ const result = await openac.verify(
 3. **Statement binding**: the Show proof's public values must equal what the verifier recomputes from its own `nonce` (freshness/replay) and compiled policy (no policy swap).
 4. **Claim normalization**: the `decodeFlags` and `claimFormats` in the Prepare proof's public IO must match what the policy requires, so the policy was evaluated over the credential's claim values in the formats it compares against rather than over `0` or a differently normalized value.
 
+### WASM module guards
+
+- `WasmBridge` checks `abi_version()` of the loaded module against the SDK's `ABI_VERSION` and refuses to initialize on a missing or different value (`WASM_ABI_MISMATCH`). Rebuild the WASM module after pulling SDK changes.
+- If a WASM call traps (`RuntimeError`), the module is poisoned: every later call, on any `WasmBridge` over that module, throws `WASM_POISONED`. The wasm-bindgen glue keeps one instance per JS realm, so a new `WasmBridge` reuses the trapped instance and its memory. Recover with a fresh Worker, JS realm or process.
+
 ### Issuer trust is yours to enforce
 
 Note what the list above does **not** include: who issued the credential.
@@ -182,6 +193,10 @@ return result.expressionResult;
 ```
 
 Resolve the expected issuer from your own configuration, by expected `iss`/`kid`/credential type, rather than from anything the holder sent alongside the proof.
+
+### Validity (`exp` / `nbf`) is yours to enforce
+
+`verify()` does not check `exp` or `nbf`. `Credential.parse` checks them on the holder side, with a `now` the caller picks, and that check is not part of the proof. So a holder can present a credential outside its validity window. If you need validity, check it yourself.
 
 ## Configuration
 
@@ -224,7 +239,7 @@ Deterministic keys; JWT is sized to fit the chosen circuit slot.
 
 `expected` is an `ExpectedStatement`: `{ nonce, predicates, logicExpression, claimNormalization }`. All four come from `compilePredicateExpression` plus your own nonce. Every verify call returns `issuerKey` for the caller to check. See [Issuer trust is yours to enforce](#issuer-trust-is-yours-to-enforce).
 
-`size` is `"1k" | "2k" | "4k" | "8k"`. `precompute` auto-picks the smallest size that fits the JWT.
+`size` is `"1k" | "2k" | "4k" | "8k"`. `precompute` auto-picks the smallest size where the JWT fits both limits: signing input (`header.payload`) bytes and base64url payload characters. The limits are 1271 and 960 for `1k`, 2039 and 2000 for `2k`, 4087 and 4000 for `4k`, and 8183 and 8000 for `8k`. The signing-input limit is `maxMessageLength - 9`, which leaves room for SHA-256 padding.
 
 ## Build
 

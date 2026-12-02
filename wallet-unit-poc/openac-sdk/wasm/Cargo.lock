@@ -372,7 +372,7 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 [[package]]
 name = "circom-scotia"
 version = "0.2.0"
-source = "git+https://github.com/0xVikasRushi/circom-scotia?branch=feat%2Fspartan2#bd39c019dba20d32ce5727e2408632dbca269e82"
+source = "git+https://github.com/0xVikasRushi/circom-scotia?rev=bd39c019dba20d32ce5727e2408632dbca269e82#bd39c019dba20d32ce5727e2408632dbca269e82"
 dependencies = [
  "anyhow",
  "bellpepper-core",
@@ -1466,7 +1466,7 @@ checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
 [[package]]
 name = "spartan2"
 version = "0.4.0"
-source = "git+https://github.com/0xVikasRushi/Spartan2.git?branch=openac-sdk#64687aff151924331cb573f66954c75d1eb20ee5"
+source = "git+https://github.com/0xVikasRushi/Spartan2.git?rev=0578977f51cf0989dc90ec4fec5a951e5cec7fe8#0578977f51cf0989dc90ec4fec5a951e5cec7fe8"
 dependencies = [
  "bellpepper",
  "bellpepper-core",

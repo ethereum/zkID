@@ -23,7 +23,7 @@ This document describes the circuits used for privacy-preserving identity verifi
 | Parameter             | Description                                                |
 | --------------------- | ---------------------------------------------------------- |
 | `n, k`                | Parameters defining ES256 signature size and field chunks. |
-| `maxMessageLength`    | Maximum length of JWT message (header + payload).          |
+| `maxMessageLength`    | Maximum SHA-256-padded signing input (multiple of 64).     |
 | `maxB64HeaderLength`  | Maximum Base64-encoded JWT header length.                  |
 | `maxB64PayloadLength` | Maximum Base64-encoded JWT payload length.                 |
 | `maxMatches`          | Maximum number of claims/substrings to check.              |
@@ -37,7 +37,7 @@ This document describes the circuits used for privacy-preserving identity verifi
 | Input            | Description                                              |
 | ---------------- | -------------------------------------------------------- |
 | `message`        | JWT message containing header and payload                |
-| `messageLength`  | Length of the JWT message                                |
+| `messageLength`  | Length of the SHA-256-padded JWT message                 |
 | `periodIndex`    | Index of the period separating header and payload in JWT |
 | `sig_r`, `sig_s` | Components of JWT ES256 signature                        |
 | `pubkey`         | Public key used for JWT signature verification           |
@@ -102,6 +102,20 @@ This document describes the circuits used for privacy-preserving identity verifi
 2.  **Claims Decoding:** Decode claims from JWT payload and hash them.
 
 3.  **Claims Matching:** Compare decoded and hashed claims against selective disclosure data.
+
+## Claim Value Normalization and Hashing
+
+**ClaimValueNormalizer**
+
+- `uint`: at least one digit and at most 19, every byte a digit.
+
+- `bool`: exactly `1`, `true`, `0` or `false`. Anything else is unsatisfiable. The emptiness and spelling checks apply only to decoded slots (`decodeFlags[i] = 1`).
+
+- `iso_date`: width 10, digits everywhere except positions 4 and 7, which must be `-`.
+
+**HashModScalarField**
+
+- The 256 digest bits build the low and high 128-bit limbs directly, then one subtraction of the scalar order reduces them. A digest at or above the base-field modulus reduces correctly. Shared with the mdoc circuit.
 
 ## AgeVerifier Circuit
 

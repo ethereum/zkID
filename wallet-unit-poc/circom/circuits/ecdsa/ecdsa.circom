@@ -2,6 +2,7 @@ pragma circom 2.2.3;
 
 include "./p256/mul.circom";
 include "../../node_modules/circomlib/circuits/bitify.circom";
+include "../../node_modules/circomlib/circuits/comparators.circom";
 
 
 /**
@@ -96,6 +97,20 @@ template ECDSA() {
     R.xQ <== mSiG.outX;
     R.yQ <== mSiG.outY;
 
-    // In ECDSA we have that the R's x coordinate should be the r from the signature's verification result
-    r === R.outX;
+    // FIPS 186-5: R.x mod q == r. R.x < p < 2q, so R.x is r or r + q (r < q via K_add)
+    var q = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551;
+    var pMinusQ = 0x4319055358e8617b0c46353d039cdaae;
+
+    signal isHigh <-- (R.outX == r + q) ? 1 : 0;
+    isHigh * (isHigh - 1) === 0;
+    r + isHigh * q === R.outX;
+
+    // When isHigh, require r < p - q so r + q cannot wrap mod p
+    signal rHigh <== isHigh * r;
+    component rHighBits = Num2Bits(128);
+    rHighBits.in <== rHigh;
+    component rHighLt = LessThan(128);
+    rHighLt.in[0] <== rHigh;
+    rHighLt.in[1] <== pMinusQ;
+    rHighLt.out === 1;
 }
