@@ -51,8 +51,17 @@ export function createIssuerRegistry(
  */
 export type IssuerRootCheck = (issuerRoot: bigint) => boolean | Promise<boolean>;
 
-/** Accepts exactly the given issuer registry roots, e.g. the registry's current and recent roots. */
+/**
+ * Accepts exactly the given issuer registry roots, e.g. the registry's current and recent roots.
+ * Throws on an empty list or a `0` root (an empty registry's), which would reject every proof.
+ */
 export function acceptIssuerRoots(roots: bigint[]): IssuerRootCheck {
+  if (roots.length === 0) {
+    throw new InputError("INVALID_ISSUER_ROOTS", "No issuer roots to accept");
+  }
+  if (roots.includes(0n)) {
+    throw new InputError("INVALID_ISSUER_ROOTS", "Issuer root 0 is an empty registry's root");
+  }
   const accepted = new Set(roots);
   return (root) => accepted.has(root);
 }
