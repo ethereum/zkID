@@ -60,8 +60,8 @@ The same construction is implemented for several credential formats and several 
 
 | Variant | Credential and signature | Where | Stage |
 | --- | --- | --- | --- |
-| SD-JWT | SD-JWT signed with ES256 (ECDSA P-256) | `main`: circuits, Rust CLI, SDK, mobile app, web demo | Released in v5.0.0 |
-| mdoc / mDL | ISO/IEC 18013-5 mobile driving licence | `main`: circuits and Rust CLI. See [`mdoc-spec.md`](./wallet-unit-poc/circom/docs/mdoc-spec.md) | Released in v5.0.0. Pull request [#107](https://github.com/ethereum/zkID/pull/107) (open) fixes linked verification of mdoc presentations. |
+| SD-JWT | SD-JWT signed with ES256 (ECDSA P-256) | `main`: circuits, Rust CLI, SDK, mobile app, web demo | Released in v6.0.0 |
+| mdoc / mDL | ISO/IEC 18013-5 mobile driving licence | `main`: circuits and Rust CLI. See [`mdoc-spec.md`](./wallet-unit-poc/circom/docs/mdoc-spec.md) | Released in v6.0.0 |
 | RSA X.509 certificate | Certificate chain with RSA-2048 or RSA-4096, and a user signature with RSA-2048 | Branch [`RSA-X.509-Cert`](https://github.com/ethereum/zkID/tree/RSA-X.509-Cert), with prebuilt circuits, keys and bindings in the release "RSA-X.509-Cert (latest build)" | On a branch, not in `main`. Used by the Taiwan Citizen Digital Certificate examples for [web](https://github.com/ethereum/openac-taiwan-citizen-digital-certificate-web-example), [iOS](https://github.com/privacy-ethereum/openac-taiwan-citizen-digital-certificate-ios-example) and [Android](https://github.com/privacy-ethereum/openac-taiwan-citizen-digital-certificate-android-example). |
 | RS256 JWT | Standalone RSA-2048 and RSA-4096 signature verification | See [`RSA_REFERENCE.md`](./wallet-unit-poc/RSA_REFERENCE.md) | Reference only. These circuits are not linked to Show and cannot be re-randomised. |
 | Issuer hiding and revocation | SD-JWT | Branch [`feat/revocation-and-issuer-hiding`](https://github.com/ethereum/zkID/tree/feat/revocation-and-issuer-hiding) | In development, not merged. |
