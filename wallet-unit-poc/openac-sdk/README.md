@@ -161,7 +161,7 @@ const result = await openac.verify(
 
 1. **Shared commitment**: byte-equality of `comm_W_shared` between the Prepare and Show instances, tying both proofs to the same underlying credential.
 2. **Both SNARKs verify** against the supplied verifying keys.
-3. **Statement binding**: the Show proof's public values must equal what the verifier recomputes from its own `nonce` (freshness/replay) and compiled policy (no policy swap).
+3. **Statement binding**: the Show proof's public values must equal what the verifier recomputes from its own `nonce` and compiled policy (no policy swap). A proof made for one nonce fails against any other, but `verify` does not know whether a nonce was already used. See [Nonce freshness and replay are yours to enforce](#nonce-freshness-and-replay-are-yours-to-enforce).
 4. **Claim normalization**: the `decodeFlags` and `claimFormats` in the Prepare proof's public IO must match what the policy requires, so the policy was evaluated over the credential's claim values in the formats it compares against rather than over `0` or a differently normalized value.
 
 ### WASM module guards
@@ -197,6 +197,10 @@ Resolve the expected issuer from your own configuration, by expected `iss`/`kid`
 ### Validity (`exp` / `nbf`) is yours to enforce
 
 `verify()` does not check `exp` or `nbf`. `Credential.parse` checks them on the holder side, with a `now` the caller picks, and that check is not part of the proof. So a holder can present a credential outside its validity window. If you need validity, check it yourself.
+
+### Nonce freshness and replay are yours to enforce
+
+`verify()` is stateless: it checks that the proof was made for the `nonce` you pass in, not whether that nonce was already used. Store a random nonce per session, and delete it before calling `verify()` so the same nonce can't be used twice.
 
 ## Configuration
 
