@@ -1,0 +1,31 @@
+{
+ "matrix_id": "A2",
+ "cells": [
+  {
+   "id": "A2-combined-4k",
+   "matrix_id": "A2",
+   "cmd": "run",
+   "stage": "combined/A2-combined-4k",
+   "config": "combined",
+   "visits": 4,
+   "warm": 5,
+   "args": [
+    "--size",
+    "4k"
+   ]
+  },
+  {
+   "id": "A2-combined-8k",
+   "matrix_id": "A2",
+   "cmd": "run",
+   "stage": "combined/A2-combined-8k",
+   "config": "combined",
+   "visits": 4,
+   "warm": 5,
+   "args": [
+    "--size",
+    "8k"
+   ]
+  }
+ ]
+}
