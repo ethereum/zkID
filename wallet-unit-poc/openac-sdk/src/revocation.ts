@@ -25,7 +25,7 @@ import type { IssuerPublicKey } from "./types.js";
 import { base64Decode, bigintToBase64url, bigintToBytes, bytesToBigInt } from "./utils.js";
 
 /** Max tree depth compiled into the Show circuit (`revocationMaxDepth`). */
-export const REVOCATION_MAX_DEPTH = 10;
+export const REVOCATION_MAX_DEPTH = 20;
 
 /** JWT payload claim carrying the base64url-encoded 32-byte revocation value. */
 export const REVOCATION_VALUE_CLAIM = "revocation_value";
