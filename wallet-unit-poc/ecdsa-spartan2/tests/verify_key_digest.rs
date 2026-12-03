@@ -473,7 +473,7 @@ fn fixture_path(file: &str) -> PathBuf {
     let path = keys_dir().join(file);
     assert!(
         path.exists(),
-        "missing fixture {}: link the v5.0.0 key files into keys/",
+        "missing fixture {}: link the v6.0.0 key files into keys/",
         path.display()
     );
     path
@@ -542,29 +542,29 @@ fn check_real_key(name: &str, sdk_sha256: &str) {
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_1k_prepare() {
     check_real_key(
         "1k_prepare",
-        "f1fcc1d5036ef6ca9efb538b3510a5a492518018beb217c50ee2c014d7351add",
+        "1bae782997da1d6333bbcce5448aa88907a5779739b94c060c0c8de6a0f9c125",
     );
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_2k_prepare() {
     check_real_key(
         "2k_prepare",
-        "9b45cc7462a236b1056d21c19e1e4dfc2cf52fd20538d43fbe072d9ed106e9d6",
+        "a3d7c020d2a33d48f5ea2dc1ad0b4612460995d4f03b997857b7fa9e52b33a45",
     );
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_2k_show() {
     check_real_key(
         "2k_show",
-        "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+        "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
     );
 }
 
@@ -593,19 +593,19 @@ fn real_cross(vk_name: &str, digest_from: &str, proof_names: &[&str]) {
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_2k_show_key_with_prepare_digest_rejects() {
     real_cross("2k_show", "2k_prepare", &["2k_prepare", "2k_show"]);
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_2k_prepare_key_with_show_digest_rejects() {
     real_cross("2k_prepare", "2k_show", &["2k_show", "2k_prepare"]);
 }
 
 #[test]
-#[ignore = "needs v5.0.0 key files in keys/"]
+#[ignore = "needs v6.0.0 key files in keys/"]
 fn real_proof_of_other_circuit_rejects_under_correct_digest() {
     for (vk_name, proof_name) in [("2k_show", "2k_prepare"), ("2k_prepare", "2k_show")] {
         real_cross(vk_name, vk_name, &[proof_name]);

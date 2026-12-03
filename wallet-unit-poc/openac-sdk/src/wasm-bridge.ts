@@ -20,37 +20,37 @@ export type { VcSize } from "./sizing.js";
 // Regenerate with: shasum -a 256 ecdsa-spartan2/keys/*_{proving,verifying}.key
 const KEY_SHA256: Record<string, string> = {
   "1k_prepare_proving.key":
-    "095f9c253274a831eb5d8225b6d7b855ab8471621968e773c041c83f32c46e8a",
+    "b225dc96464f94b836130dca9a68f3befa658fcd07b7a9ece4693ac7dd2c015d",
   "1k_prepare_verifying.key":
-    "f1fcc1d5036ef6ca9efb538b3510a5a492518018beb217c50ee2c014d7351add",
+    "1bae782997da1d6333bbcce5448aa88907a5779739b94c060c0c8de6a0f9c125",
   "1k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "1k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "2k_prepare_proving.key":
-    "853657d2e701215a65c5d97ab3cf5640e9aa8379ac6d106b7c82dc9b9d078e79",
+    "5c812c01686f495cfd6eb350471b94546039d4095105341e8c9663ee346d236a",
   "2k_prepare_verifying.key":
-    "9b45cc7462a236b1056d21c19e1e4dfc2cf52fd20538d43fbe072d9ed106e9d6",
+    "a3d7c020d2a33d48f5ea2dc1ad0b4612460995d4f03b997857b7fa9e52b33a45",
   "2k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "2k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "4k_prepare_proving.key":
-    "cd7aa960798ec7da3ee7e6e7dd582939a35a17128aa5c836325ea85c143e6ab7",
+    "f35cd213039ca6f4521724d6ff0e1344f7cf6b39fe8b67f56c78febfcd134b3c",
   "4k_prepare_verifying.key":
-    "530affa94322388b39e88151acf2a6919fdd267356f6da48ed920f23cd30641c",
+    "8ee6da868b91be3886a0883ebd45168ab800e2ac914217b16531171e83726add",
   "4k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "4k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "8k_prepare_proving.key":
-    "21f69742f1e890f1ecde58e244d2afec4806d2e6aa2f42d76fa0c8a5738dd7d6",
+    "fe380e6260d106726afd37a97c402ae628db67857d3a6289110df38686b1f4d9",
   "8k_prepare_verifying.key":
-    "af9a706b66e726d66cc88032f040ae133df8031437d3bda4077056fdca22a1a5",
+    "f7329df285316279c104d6fadefb27172f4966352eed75826a9351b555b91fd8",
   "8k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "8k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
 };
 
 async function verifyKeyDigest(
