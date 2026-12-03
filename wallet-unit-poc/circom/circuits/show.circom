@@ -125,7 +125,7 @@ template Show(nClaims, maxPredicates, maxLogicTokens, valueBits, maxIssuerDepth,
         signal input revocationDepth;
         signal input revocationSiblings[revocationMaxDepth][2];
 
-        signal output revocationRoot[2]; // [hi, lo]; [0, 0] for an empty registry.
+        signal output revocationRoot[2]; // [hi, lo]; the sentinel leaf hash for an empty registry.
 
         component revocation = RevocationCheck(revocationMaxDepth);
         revocation.issuerKeyBits <== issuerKeyBits;

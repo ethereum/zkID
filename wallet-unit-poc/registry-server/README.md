@@ -30,7 +30,7 @@ Issuer registry:
 Revocation registry:
 
 - **One registry for all issuers.** With one registry per issuer, the revocation root in a presentation would identify the issuer and undo issuer hiding.
-- The empty root `0` is valid while current, and for `rootDuration` after the first revocation.
+- The empty root (the hash of the sentinel leaf) is valid while current, and for `rootDuration` after the first revocation.
 - Only the owner writes (revoke, unrevoke, update, root duration), on behalf of every issuer, as on chain.
 
 ## Running the server

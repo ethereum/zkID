@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { IssuerRegistry, sha256Hash2, sha256Scheme } from "@coordination-network/issuer-registry";
-import { PROOF_TYPE } from "@coordination-network/revocation-registry";
+import { PROOF_TYPE, RevocationRegistry, sha256Scheme as revocationSha256Scheme } from "@coordination-network/revocation-registry";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -106,10 +106,10 @@ describe("registry server", () => {
   it("revokes through the owner and serves non-membership proofs", async () => {
     const owner = new RegistryClient(url, { token: REVOCATION_OWNER });
     const emptyRoot = await new RegistryClient(url).getRevocationRoot();
-    expect(emptyRoot).toBe(0n);
+    expect(emptyRoot).toBe(new RevocationRegistry([], revocationSha256Scheme).root);
 
     // The empty registry syncs too.
-    expect((await new RegistryClient(url).syncRevocationRegistry()).root).toBe(0n);
+    expect((await new RegistryClient(url).syncRevocationRegistry()).root).toBe(emptyRoot);
 
     const root = await owner.revoke([10n, 30n]);
     const holder = await new RegistryClient(url).syncRevocationRegistry();
@@ -119,9 +119,9 @@ describe("registry server", () => {
 
     const verifier = new RegistryClient(url);
     expect(await verifier.isValidRevocationRoot(root)).toBe(true);
-    expect(await verifier.isValidRevocationRoot(0n)).toBe(true);
+    expect(await verifier.isValidRevocationRoot(emptyRoot)).toBe(true);
     now += 60;
-    expect(await verifier.isValidRevocationRoot(0n)).toBe(false);
+    expect(await verifier.isValidRevocationRoot(emptyRoot)).toBe(false);
 
     expect(await verifier.isRevoked(30n)).toBe(true);
     expect(await verifier.isRevoked(20n)).toBe(false);
