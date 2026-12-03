@@ -250,8 +250,8 @@ export class Prover {
       const showWitness = await this.witnessCalculator.calculateShowWitness(inputs);
       expressionResult = showWitness[1] === 1n;
     }
-    // The circuit outputs the root of the registry the witness was built from
-    // (0 for an empty registry), so it is known without reading the witness.
+    // The circuit outputs the root of the registry the witness was built from,
+    // so it is known without reading the witness.
     const revocationRoot = request.revocation.registry.root;
 
     const publicValues: ProofPublicValues = { expressionResult, revocationRoot };

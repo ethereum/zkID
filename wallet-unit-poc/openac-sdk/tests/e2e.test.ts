@@ -17,6 +17,7 @@ import {
   buildIssuerMembershipInputs,
   createIssuerRegistry,
   issuerCommitment,
+  toLimbs,
 } from "../src/index.js";
 import { buildJwtCircuitInputs } from "../src/inputs/jwt-input-builder.js";
 import {
@@ -48,7 +49,7 @@ const ISSUER_PUBLIC_KEY = {
   y: bytesToBase64url(bigintToBytes(ISSUER_POINT.y, 32)),
 };
 
-// Non-revocation inputs against an empty registry (root 0).
+// Non-revocation inputs against an empty registry (the sentinel leaf hash root).
 const REVOCATION = buildRevocationWitness(
   { x: ISSUER_POINT.x, y: ISSUER_POINT.y },
   REVOCATION_VALUE,
@@ -369,9 +370,10 @@ describe("Show Circuit via SDK", () => {
     // Witness sanity checks
     expect(witness[0]).toBe(1n); // valid constraint system
     // Witness layout: w[1] = expressionResult, w[2..=3] = issuerRoot[hi, lo],
-    // w[4..=5] = revocationRoot (0 for an empty registry), w[6..=160] = messageHash
-    // + predicate program, then private signals: w[161..=162] = deviceKeyX/Y.
-    expect([witness[4], witness[5]]).toEqual([0n, 0n]); // revocationRoot
+    // w[4..=5] = revocationRoot (the sentinel leaf hash for an empty registry),
+    // w[6..=160] = messageHash + predicate program, then private signals:
+    // w[161..=162] = deviceKeyX/Y.
+    expect([witness[4], witness[5]]).toEqual(toLimbs(createRevocationRegistry().root)); // revocationRoot
     expect(witness[6]).toBe(showInputs.messageHash); // messageHash (public)
     expect(witness[161]).toBe(base64urlToBigInt(data.devicePublicKey.x)); // deviceKeyX
     expect(witness[162]).toBe(base64urlToBigInt(data.devicePublicKey.y)); // deviceKeyY

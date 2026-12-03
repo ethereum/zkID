@@ -239,7 +239,7 @@ async function generate(
     truePrepareValues,
   );
 
-  // The demo proves against an empty revocation registry (root 0).
+  // The demo proves against an empty revocation registry (the sentinel leaf hash root).
   const revocation = buildRevocationWitness(
     cred.issuerPublicKey,
     cred.revocationValue,

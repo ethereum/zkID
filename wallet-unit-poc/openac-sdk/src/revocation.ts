@@ -140,7 +140,7 @@ export function acceptRevocationRoots(roots: bigint[]): RevocationRootCheck {
 /**
  * Builds the Show circuit's revocation inputs for the credential with `value`
  * signed by `issuerKey`. Throws `CREDENTIAL_REVOKED` when its commitment is in the
- * registry. An empty registry proves against root 0.
+ * registry. An empty registry holds only the sentinel leaf and proves against its hash.
  */
 export function buildRevocationWitness(
   issuerKey: IssuerPublicKey | IssuerKeyPoint,
@@ -153,18 +153,6 @@ export function buildRevocationWitness(
   }
   const commitment = computeRevocationCommitment(issuerKey, value);
 
-  const zero = (): bigint[] => [0n, 0n];
-  const witness: RevocationWitness = {
-    revocationValue: toLimbs(value),
-    revocationLeafValue: zero(),
-    revocationLeafNextValue: zero(),
-    revocationLeafIndex: 0n,
-    revocationDepth: 0n,
-    revocationSiblings: Array.from({ length: maxDepth }, zero),
-  };
-
-  if (registry.root === 0n) return witness;
-
   const proof = registry.generateProof(commitment);
   if (proof.proofType !== PROOF_TYPE.NON_MEMBERSHIP) {
     throw new InputError("CREDENTIAL_REVOKED", "The credential's revocation commitment is revoked");
@@ -176,14 +164,15 @@ export function buildRevocationWitness(
     );
   }
 
-  witness.revocationLeafValue = toLimbs(proof.leaf.value);
-  witness.revocationLeafNextValue = toLimbs(proof.leaf.nextValue);
-  witness.revocationLeafIndex = BigInt(proof.leafIndex);
-  witness.revocationDepth = BigInt(proof.siblings.length);
-  proof.siblings.forEach((sibling, i) => {
-    witness.revocationSiblings[i] = toLimbs(sibling);
-  });
-  return witness;
+  return {
+    revocationValue: toLimbs(value),
+    revocationLeafValue: toLimbs(proof.leaf.value),
+    revocationLeafNextValue: toLimbs(proof.leaf.nextValue),
+    revocationLeafIndex: BigInt(proof.leafIndex),
+    revocationDepth: BigInt(proof.siblings.length),
+    // Unused levels past the proof's depth are zero-padded.
+    revocationSiblings: Array.from({ length: maxDepth }, (_, i) => toLimbs(proof.siblings[i] ?? 0n)),
+  };
 }
 
 function assertRevocationValue(value: bigint): void {

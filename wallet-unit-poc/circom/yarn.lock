@@ -115,14 +115,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@coordination-network/revocation-registry@npm:0.3.0":
-  version: 0.3.0
-  resolution: "@coordination-network/revocation-registry@npm:0.3.0"
+"@coordination-network/revocation-registry@npm:0.4.0":
+  version: 0.4.0
+  resolution: "@coordination-network/revocation-registry@npm:0.4.0"
   dependencies:
     "@noble/hashes": "npm:^1.8.0"
-    "@zk-kit/lean-imt-plus": "npm:0.1.2"
+    "@zk-kit/lean-imt-plus": "npm:0.2.0"
     poseidon-lite: "npm:0.3.0"
-  checksum: 10c0/5f42cda04a1f71220057609e21dccb7777b1c67634262b6262e7c0aee661d07b6f95e9e4992591472c119da4c8bbc1f16df0efa847c590eaa62d903d1ad291c8
+  checksum: 10c0/d135cf51fb4ad72b9b53f27585e0b148eb7be54ad624d364dcfd5c698ddd95dcec648dac8e9c7ce1859b619db23714c884c322f70970a980d5f69cd2fd73b96c
   languageName: node
   linkType: hard
 
@@ -1054,7 +1054,7 @@ __metadata:
     "@auth0/mdl": "npm:^3.0.1"
     "@aws-crypto/sha256-js": "npm:^5.2.0"
     "@coordination-network/issuer-registry": "npm:0.3.0"
-    "@coordination-network/revocation-registry": "npm:0.3.0"
+    "@coordination-network/revocation-registry": "npm:0.4.0"
     "@noble/curves": "npm:^1.8.1"
     "@noble/hashes": "npm:^1.7.1"
     "@peculiar/x509": "npm:^2.0.0"
@@ -1268,12 +1268,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@zk-kit/lean-imt-plus@npm:0.1.2":
-  version: 0.1.2
-  resolution: "@zk-kit/lean-imt-plus@npm:0.1.2"
+"@zk-kit/lean-imt-plus@npm:0.2.0":
+  version: 0.2.0
+  resolution: "@zk-kit/lean-imt-plus@npm:0.2.0"
   dependencies:
     "@datastructures-js/binary-search-tree": "npm:5.4.0"
-  checksum: 10c0/7fbcb455a6f247c1314cd8dcd32c457d0f8cade41ef97a3bdeeeceb5b655f15bbd54173aa433bde5c2d99d0dc6eb4b6e206b5791abfb7836870335654fdddc33
+  checksum: 10c0/8f807405d760579a5907e5b578b5daf3f019469e763cef4703e9fd9d27aeaadb34bc126f4803981ffdfdfb22aa6950f481b160d120738d26379cd1fea163dd3f
   languageName: node
   linkType: hard
 
