@@ -109,7 +109,7 @@ template Show(nClaims, maxPredicates, maxLogicTokens, valueBits, revocationMaxDe
         signal input revocationDepth;
         signal input revocationSiblings[revocationMaxDepth][2];
 
-        signal output revocationRoot[2]; // [hi, lo]; [0, 0] for an empty registry.
+        signal output revocationRoot[2]; // [hi, lo]; the sentinel leaf hash for an empty registry.
 
         // Canonical be32(issuerKeyX) || be32(issuerKeyY).
         signal issuerKeyBits[512] <== IssuerKeyBits()(issuerKeyX, issuerKeyY);

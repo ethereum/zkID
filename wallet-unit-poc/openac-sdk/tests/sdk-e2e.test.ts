@@ -715,10 +715,11 @@ describe.skipIf(!HAS_LOCAL_1K)("Typed predicate DSL", () => {
     expect(stale.error).toMatch(/Revocation root/);
   }, 600_000);
 
-  it("proves against an empty registry with root 0", async () => {
+  it("proves against an empty registry with the sentinel leaf hash root", async () => {
     const cred = makeDummy1k();
     const keys = loadLocalKeySet("1k");
     const nonce = "revocation-empty-nonce";
+    const empty = createRevocationRegistry();
 
     const precomputed = await openac.precompute({
       jwt: cred.jwt,
@@ -731,17 +732,18 @@ describe.skipIf(!HAS_LOCAL_1K)("Typed predicate DSL", () => {
       precomputed,
       verifierNonce: nonce,
       devicePrivateKey: cred.devicePrivateKeyHex,
-      revocation: { registry: createRevocationRegistry() },
+      revocation: { registry: empty },
       keys,
       predicates: claimToClaimPredicate,
     });
+    expect(proof.publicValues.revocationRoot).toBe(empty.root);
 
     const result = await openac.verify(proof, keys.verifyingKeys(), {
       ...expectedStatement(cred, nonce, claimToClaimPredicate),
-      isValidRevocationRoot: acceptRevocationRoots([0n]),
+      isValidRevocationRoot: acceptRevocationRoots([empty.root]),
     });
     expect(result.valid).toBe(true);
-    expect(result.revocationRoot).toBe(0n);
+    expect(result.revocationRoot).toBe(empty.root);
   }, 600_000);
 
   it("refuses to present a revoked credential", async () => {
