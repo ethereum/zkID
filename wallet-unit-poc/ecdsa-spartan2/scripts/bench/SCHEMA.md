@@ -42,7 +42,7 @@ The phone format is the source of truth. It is schema 2 as written by `bench/iss
 
 Fields on `DEVICE`, also copied onto `SHAPE` rows:
 - `config`: adds `v1` (v1.0.0) and `variant` (generic-path sweep cell). The others stay `main`, `issuer`, `revocation`, `combined`.
-- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `X2` | `BR`.
+- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `X2` | `W` | `SC` | `BR`.
 - `path`: `product` (the `flow.rs` calls on a ref) | `generic` (r1cs + wtns + layout file).
 - `show_params`: the full Show template params as built, for example `[2,2,8,64,8,20]`. `null` for v1.0.0, whose Show is `Show(128)`.
 - `jwt_params`: the JWT template params, for example `[2048,2000,4,50,128]`.
@@ -135,7 +135,7 @@ Items 9 onward override the numbered items above wherever they conflict.
     - Phone ITER rows carry `thermal_status` and `thermal_status_before`.
 16. **Provenance.**
     - Generic cells carry `circuit_commit`, the commit the r1cs, wtns and keys came from, alongside the harness `commit`.
-    - INPUT and SHAPE rows carry `commit`, the source tree of the circuits. `main`-circuit rows say `9557067`.
+    - INPUT and SHAPE rows carry `commit`, the source tree of the circuits. circuit rows say the last commit that touched `circom/circuits` in their worktree.
     - `spartan2_rev` is the locked rev, or `"n/a:<reason>"`.
     - PEAKMEM rows carry `commit`, `binary_sha256`, `command`, `config`, `d_iss`, `d_rev` and `threads`.
     - The rows of one cell share one `commit`, `r1cs_sha256` and `keys_sha256`.

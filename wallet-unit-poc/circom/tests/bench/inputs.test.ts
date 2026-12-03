@@ -30,6 +30,14 @@ describe("policies", () => {
     assert.strictEqual(p.expected, 1);
   });
 
+  it("w2 has four comparisons and seven postfix tokens", () => {
+    const p = policyFor("w2", 4, 7);
+    assert.strictEqual(p.predicates.length, 4);
+    assert.strictEqual(p.tokens.length, 7);
+    assert.ok(p.tokens.some(([t]) => t === 2), "uses OR");
+    assert.ok(p.tokens.some(([t]) => t === 1), "uses AND");
+  });
+
   it("w3 fills every predicate and token slot of a (M, 2M-1) circuit", () => {
     const p = policyFor("w3", 8, 15);
     assert.strictEqual(p.predicates.length, 8);
@@ -37,14 +45,20 @@ describe("policies", () => {
   });
 
   it("rejects a policy that does not fit the capacity", () => {
-    assert.throws(() => policyFor("w3", 4, 6));
+    assert.throws(() => policyFor("w2", 2, 8));
     assert.throws(() => policyFor("w3", 16, 8));
+  });
+
+  it("builds true and false single-predicate checks", () => {
+    assert.strictEqual(policyFor("le_true", 2, 8).expected, 1);
+    assert.strictEqual(policyFor("ge_false", 2, 8).expected, 0);
+    assert.strictEqual(policyFor("eq_true", 2, 8).predicates[0].op, 2);
   });
 });
 
 describe("repad", () => {
   it("pads claims, predicates, tokens and keeps the wallet fields", () => {
-    const out = repad(base, { n: 8, m: 4, t: 7 }, policyFor("w3", 4, 7));
+    const out = repad(base, { n: 8, m: 4, t: 7 }, policyFor("w2", 4, 7));
     assert.strictEqual(out.claimValues.length, 8);
     assert.strictEqual(out.claimIdentifierHashes.length, 8);
     assert.strictEqual(out.predicateClaimRefs.length, 4);

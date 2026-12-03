@@ -16,7 +16,8 @@ import { allCells, buildDir, mainSource, type Cell } from "./variants.ts";
 const circomDir = path.resolve(__dirname, "..", "..");
 const outDir = () => path.join(benchRoot(), "variants");
 const shapePath = () => path.join(outDir(), "shape.jsonl");
-const MAIN_SHA = "9557067";
+// Ref the no-registry (show4) cells compile from: the GP release.
+const MAIN_SHA = "v6.0.0";
 const repoRoot = path.resolve(circomDir, "..", "..");
 const MAIN_FULL = execSync(`git -C ${repoRoot} rev-parse ${MAIN_SHA}`).toString().trim();
 const HEAD = execSync(`git -C ${circomDir} rev-parse HEAD`).toString().trim();

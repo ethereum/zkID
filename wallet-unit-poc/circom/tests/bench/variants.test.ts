@@ -11,7 +11,7 @@ describe("sweep variants", () => {
   it("covers the matrix", () => {
     const count = (m: string) => cells.filter((c) => c.matrix === m).length;
     assert.strictEqual(count("X2"), 81);
-    assert.strictEqual(count("S-D"), 8);
+    assert.strictEqual(count("S-D"), 9);
     assert.strictEqual(count("S-MT"), 8);
     assert.strictEqual(count("S-N"), 10);
     assert.strictEqual(count("S-B"), 3);

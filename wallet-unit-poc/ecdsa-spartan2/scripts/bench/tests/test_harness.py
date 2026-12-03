@@ -13,6 +13,7 @@ import stage_generic_all
 import argparse
 import run_matrix
 import stage
+import stage_sc
 import stagelib as sl
 from test_constraints import r1cs_bytes
 
@@ -229,14 +230,26 @@ def committed_cells(name):
 
 class Matrices(unittest.TestCase):
     def test_visits_and_ids(self):
-        m = {k: committed_cells(k) for k in ("A1", "A2", "S-N", "S-D", "S-P", "S-MT", "S-B", "X2")}
+        m = {k: committed_cells(k) for k in ("A1", "A2", "S-D", "S-P", "S-MT", "S-B", "W")}
         ids = [c["id"] for cells in m.values() for c in cells]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(all(c["visits"] == 6 for c in m["A1"]))
-        self.assertTrue(all(c["visits"] == 3 for c in m["X2"]))
-        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-N", "S-D", "S-P", "S-MT", "S-B") for c in m[k]))
+        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-D", "S-P", "S-MT", "S-B", "W") for c in m[k]))
         self.assertTrue(all(c["warm"] == 5 for cells in m.values() for c in cells))
-        self.assertTrue(all(c["threads"] == 1 for c in m["X2"]))
+
+    def test_a1_is_2k_only_and_has_no_v1(self):
+        self.assertEqual([c["id"] for c in committed_cells("A1")],
+                         [f"A1-{cfg}-2k" for cfg in ("main", "issuer", "revocation", "combined", "headline")])
+        self.assertEqual([c["id"] for c in committed_cells("A2")], ["A2-combined-4k"])
+
+    def test_sd_adds_the_d8_r12_cell(self):
+        self.assertIn("S-D-sd_d8_r12", [c["id"] for c in committed_cells("S-D")])
+
+    def test_w_cells_are_the_request_types(self):
+        w = committed_cells("W")
+        self.assertEqual([c["id"] for c in w], ["W-w2", "W-w1", "W-eq_true", "W-eq_false", "W-le_true", "W-le_false", "W-ge_true", "W-ge_false"])
+        self.assertEqual({c["cmd"] for c in w if c["id"] != "W-w2"}, {"run"})
+        self.assertEqual(w[0]["cmd"], "generic")
 
 
 if __name__ == "__main__":
@@ -376,7 +389,11 @@ class ReviewFixes(unittest.TestCase):
         prep = stage_generic_all.build_meta(row, "prepare", os.path.join(tmp, "none.json"))
         self.assertEqual((prep["show_params"], prep["population"], prep["workload"], prep["linked"]), (None, None, None, False))
         names = [c for r in ("A1", "S-D") for c, _, _ in stage_generic_all.cells_for({"cell": "sn_show_n2", "matrix_id": r, "workload": "w1"})]
-        self.assertEqual(names, ["S-N-sn_show_n2", "S-D-sn_show_n2"])
+        self.assertEqual(names, ["S-D-sn_show_n2"])
+        w2 = {"cell": "smt_c_m4_t7", "matrix_id": "W", "workload": "w2"}
+        self.assertEqual(stage_generic_all.cells_for(w2), [("W-w2", "show", 2)])
+        self.assertEqual(stage_generic_all.cells_for(dict(w2, matrix_id="S-MT", workload="w3")), [("S-MT-smt_c_m4_t7", "show", 2)])
+        self.assertEqual(stage_generic_all.cells_for({"cell": "sn_jwt_n8", "matrix_id": "S-N", "workload": "w1"}), [])
         row = dict(row, circuit_commit="deadbee", input_sha256="aa", wtns_sha256="bb")
         self.assertEqual(stage_generic_all.build_meta(row, "show", os.path.join(tmp, "none.json"))["wtns_sha256"], "bb")
         self.assertEqual(stage_generic_all.build_meta(row, "show", os.path.join(tmp, "none.json"))["circuit_commit"], "deadbee")
@@ -388,18 +405,10 @@ class ReviewFixes(unittest.TestCase):
 
 
 class DataReviewItems(unittest.TestCase):
-    def test_single_thread_cells_name_their_base_cell(self):
-        x2 = committed_cells("X2")
-        self.assertEqual({c["id"]: c["base_cell"] for c in x2},
-                         {"X2-main-1t": "A1-main-2k", "X2-v1-1t": "A1-v1-2k", "X2-headline-1t": "A1-headline-2k"})
+    def test_chain_stages_one_credential_size_per_config(self):
         import stage_all
-        self.assertEqual(stage_all.cell_meta("X2-v1-1t"), ["--meta", json.dumps({"base_cell": "A1-v1-2k"})])
-        self.assertEqual(stage_all.cell_meta("A1-v1-2k"), [])
-
-    def test_shape_rows_use_circuit_commits(self):
-        import shape_all
-        self.assertEqual(shape_all.CIRCUIT_COMMIT["main"], "9557067")
-        self.assertEqual(set(shape_all.CIRCUIT_COMMIT), set(shape_all.DEPTHS))
+        self.assertEqual([c for _, c, _, _ in stage_all.chain_cells()],
+                         ["A1-main-2k", "A1-issuer-2k", "A1-revocation-2k", "A1-combined-2k", "A2-combined-4k"])
 
 
 class DriverGaps(unittest.TestCase):
@@ -464,3 +473,206 @@ class ProductParams(unittest.TestCase):
         self.assertEqual(sl.product_params("main", "1k")[0], [2, 2, 8, 64])
         self.assertIsNone(sl.product_params("v1", "8k")[0])
         self.assertEqual(sl.product_params("combined", "4k")[1][0], 4096)
+
+
+class RootLayout(unittest.TestCase):
+    iss, rev, exc = str((7 << 128) + 9), str((3 << 128) + 4), str((5 << 128) + 6)
+    roots = {"issuerRoot": iss, "revocationRoot": rev, "exclusionRoot": exc}
+
+    def test_parse(self):
+        self.assertEqual(stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"),
+                         {"issuerRoot": 1, "revocationRoot": 3, "exclusionRoot": 5})
+        self.assertEqual(stage.parse_root_layout("exclusionRoot:1"), {"exclusionRoot": 1})
+
+    def test_parse_rejects_bad_layouts(self):
+        for bad in ("issuerRoot", "issuerRoot:x", "fooRoot:1", "issuerRoot:1,issuerRoot:3", "issuerRoot:1,revocationRoot:2", "issuerRoot:0"):
+            with self.assertRaises(ValueError, msg=bad):
+                stage.parse_root_layout(bad)
+
+    def test_three_registry_layout(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "5", "6", "x"], "prepare_public": []}
+        out = stage.apply_registry_roots(e, self.roots, 20, stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"), 20)
+        self.assertEqual(out["show_public"][1:7], ["7", "9", "3", "4", "5", "6"])
+
+    def test_exclusion_root_mismatch_fails(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "8", "6", "x"], "prepare_public": []}
+        with self.assertRaises(RuntimeError):
+            stage.apply_registry_roots(e, self.roots, 20, stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"), 20)
+
+    def test_exclusion_only_layout(self):
+        e = {"show_public": ["1", "5", "6", "x"], "prepare_public": []}
+        stage.apply_registry_roots(e, {"exclusionRoot": self.exc}, 0, stage.parse_root_layout("exclusionRoot:1"), 20)
+        with self.assertRaises(RuntimeError):
+            stage.apply_registry_roots({"show_public": ["1", "5", "7", "x"]}, {"exclusionRoot": self.exc}, 0, {"exclusionRoot": 1}, 20)
+
+    def test_layout_skips_trees_of_depth_zero(self):
+        e = {"show_public": ["1", "7", "9", "99", "99", "x"]}
+        stage.apply_registry_roots(e, self.roots, 0, {"issuerRoot": 1, "revocationRoot": 3, "exclusionRoot": 5}, 0)
+
+    def test_default_layout_is_unchanged(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "x"], "prepare_public": []}
+        self.assertEqual(stage.apply_registry_roots(e, self.roots, 20)["show_public"][1:5], ["7", "9", "3", "4"])
+
+
+class ShowParamsSC(unittest.TestCase):
+    def test_new_configs(self):
+        self.assertEqual(sl.product_params("reg47", "2k")[0], [2, 4, 7, 64, 8, 20])
+        self.assertEqual(sl.product_params("gp47", "2k")[0], [2, 4, 7, 64])
+        self.assertEqual(sl.product_params("excl", "2k"), ([2, 2, 8, 64, 8, 20, 20], [2048, 2000, 4, 50, 128]))
+        self.assertEqual(sl.product_params("excl0", "2k")[0], [2, 2, 8, 64, 20])
+
+    def test_scenario_configs_map_to_sc_worktrees(self):
+        with mock.patch.dict(os.environ, {"OPENACPLUS_WORKTREES": "/w"}):
+            self.assertEqual(sl.worktree("gp47"), "/w/sc-gp47")
+            self.assertEqual(sl.worktree("excl0"), "/w/sc-excl0")
+            self.assertEqual(sl.worktree("variant"), "/w/combined")
+            self.assertEqual(sl.worktree("main"), "/w/main")
+
+
+class ExclusionFields(unittest.TestCase):
+    def test_excl_path_len_and_population(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "s.json")
+        json.dump({"issuerTreeDepth": "8", "revocationDepth": "20", "exclusionDepth": "20"}, open(p, "w"))
+        self.assertEqual(sl.excl_path_len(p), 20)
+        self.assertEqual(sl.path_lens(p), (8, 20))
+        json.dump({"messageHash": "1"}, open(p, "w"))
+        self.assertEqual(sl.excl_path_len(p), 0)
+        self.assertEqual(sl.population_from_roots({"issuers": 256, "revoked": 1046528, "excluded": 1046528, "seed": 1}),
+                         {"issuers": 256, "revoked": 1046528, "excluded": 1046528})
+        self.assertEqual(sl.population_from_roots({"issuers": 256, "revoked": 5}), {"issuers": 256, "revoked": 5})
+        self.assertEqual(sl.population_from_roots({"excluded": 7}), {"excluded": 7})
+        self.assertIsNone(sl.population_from_roots({"seed": 1}))
+
+
+SC_IDS = ["SC-ctl-headline", "SC-ctl-main", "SC-headline-pid", "SC-main-pid", "SC-reg47-br", "SC-reg47-inc",
+          "SC-gp47-br", "SC-gp47-inc", "SC-excl-pid", "SC-excl0-pid"]
+
+
+class SCMatrices(unittest.TestCase):
+    def test_sc_cells(self):
+        cells = committed_cells("SC")
+        self.assertEqual([c["id"] for c in cells], SC_IDS)
+        for c in cells:
+            self.assertEqual((c["cmd"], c["matrix_id"], c["visits"], c["warm"], c["args"]), ("run", "SC", 6, 5, ["--size", "2k"]))
+            self.assertEqual(c["stage"], f"sc/{c['id']}")
+
+    def test_pm_sc_cells(self):
+        cells = committed_cells("PM-SC")
+        self.assertEqual([c["stage"] for c in cells], ["sc/SC-excl-pid", "sc/SC-excl0-pid", "sc/SC-reg47-inc"])
+        for c in cells:
+            self.assertEqual((c["cmd"], c["visits"], c["phases"]), ("peakmem", 3, ["prepare", "present", "verify", "online"]))
+            self.assertIn(c["stage"].split("/")[1], stage_sc.CELLS)
+
+    def test_ids_do_not_collide_with_published_cells(self):
+        published = {c["id"] for k in ("A1", "A2", "S-B", "S-D", "S-MT", "S-P", "W") for c in committed_cells(k)}
+        self.assertFalse(published & {c["id"] for k in ("SC", "PM-SC") for c in committed_cells(k)})
+
+
+class StageSC(unittest.TestCase):
+    def test_table_matches_matrix_order(self):
+        self.assertEqual(list(stage_sc.CELLS), SC_IDS)
+
+    def test_every_cell_is_sc_prefixed_and_described(self):
+        for cid, c in stage_sc.CELLS.items():
+            self.assertTrue(cid.startswith("SC-"))
+            self.assertIn(c["fixture"], ("F_def", "F_pid", "F_inc"))
+            self.assertIn(c["request"], ("R-AGE", "R-BR", "R-INC", "R-EXCL"))
+            self.assertIn(c["kind"], ("clone", "build"))
+            if c.get("layout"):
+                lay = stage.parse_root_layout(c["layout"])
+                self.assertEqual("exclusionRoot" in lay, c.get("d_excl", 0) > 0)
+                self.assertEqual("revocationRoot" in lay, c.get("d_rev", 0) > 0)
+
+    def test_clones_name_published_base_cells(self):
+        bases = {c["base"] for c in stage_sc.CELLS.values() if c["kind"] == "clone"}
+        self.assertEqual(bases, {"headline/A1-headline-2k", "main/A1-main-2k"})
+
+    def test_build_cells_name_a_v6_worktree_and_inputs(self):
+        for cid, c in stage_sc.CELLS.items():
+            if c["kind"] == "build":
+                self.assertTrue(c["worktree"].startswith("sc-"))
+                self.assertEqual(sl.WORKTREE_DIR[c["config"]], c["worktree"])
+                self.assertTrue(c["base_ref"].startswith("bench/openacplus-v6/"))
+                self.assertTrue(c["inputs"])
+
+    def test_guard_refuses_published_ids(self):
+        stage_sc.guard("SC-excl-pid")
+        for bad in ("A1-headline-2k", "W-w1", "S-B-1", "SC", "../SC-x", "SC-a/b"):
+            with self.assertRaises(ValueError, msg=bad):
+                stage_sc.guard(bad)
+
+    def test_stage_root_is_a_new_subtree(self):
+        self.assertEqual(stage_sc.STAGE_DIR, "sc")
+        self.assertNotIn(stage_sc.STAGE_DIR, ("main", "issuer", "revocation", "combined", "headline", "variant", "_store"))
+
+    def test_clone_meta_marks_the_clone_and_keeps_the_rest(self):
+        base = {"cell": "A1-main-2k", "matrix_id": "A1", "keys_sha256": {"k": "x"}, "config": "main"}
+        m = stage_sc.clone_meta(base, "SC-ctl-main", "A1-main-2k", {"fixture": "F_def"})
+        self.assertEqual((m["cell"], m["matrix_id"], m["clone_of"], m["fixture"]), ("SC-ctl-main", "SC", "A1-main-2k", "F_def"))
+        self.assertEqual((m["keys_sha256"], m["config"]), ({"k": "x"}, "main"))
+        self.assertEqual(base["cell"], "A1-main-2k")
+
+    def test_missing_sources_lists_absent_files(self):
+        d = tempfile.mkdtemp()
+        self.assertEqual(len(stage_sc.missing_inputs(d, "reg47/inc", roots=True)), 3)
+        os.makedirs(os.path.join(d, "reg47", "inc"))
+        for n in ("show.json", "show.jwt.json", "show.roots.json"):
+            open(os.path.join(d, "reg47", "inc", n), "w").write("{}")
+        self.assertEqual(stage_sc.missing_inputs(d, "reg47/inc", roots=True), [])
+
+    def test_provenance_from_a_worktree(self):
+        import subprocess
+        wt = tempfile.mkdtemp()
+        run = lambda *a: subprocess.run(["git", "-C", wt, *a], check=True, capture_output=True)
+        run("init", "-q")
+        run("config", "user.email", "a@b")
+        run("config", "user.name", "n")
+        os.makedirs(os.path.join(wt, "wallet-unit-poc", "circom", "circuits"))
+        open(os.path.join(wt, "wallet-unit-poc", "circom", "circuits", "x.circom"), "w").write("a")
+        run("add", ".")
+        run("commit", "-q", "-m", "c1")
+        open(os.path.join(wt, "other.txt"), "w").write("b")
+        run("add", ".")
+        run("commit", "-q", "-m", "c2")
+        pv = stage_sc.provenance(wt, "HEAD~1")
+        self.assertEqual(set(pv), {"bench_sha", "base_sha", "circuit_commit", "worktree_dirty"})
+        self.assertEqual(pv["base_sha"], pv["circuit_commit"])
+        self.assertNotEqual(pv["bench_sha"], pv["base_sha"])
+        self.assertFalse(pv["worktree_dirty"])
+        open(os.path.join(wt, "other.txt"), "w").write("changed")
+        self.assertTrue(stage_sc.provenance(wt, "HEAD~1")["worktree_dirty"])
+
+    def test_feature_binary_must_be_the_bench_binary(self):
+        d = tempfile.mkdtemp()
+        a, b = os.path.join(d, "a"), os.path.join(d, "b")
+        open(a, "wb").write(b"xx emit-expected yy")
+        open(b, "wb").write(b"other bin")
+        self.assertTrue(stage_sc.is_bench_binary(a))
+        self.assertFalse(stage_sc.is_bench_binary(b))
+
+
+class ShapeSC(unittest.TestCase):
+    def test_scenario_configs(self):
+        import shape_all
+        self.assertEqual(shape_all.DEPTHS["gp47"], (0, 0))
+        self.assertEqual(shape_all.DEPTHS["reg47"], (8, 20))
+        self.assertEqual(shape_all.D_EXCL, {"excl": 20, "excl0": 20})
+        self.assertEqual(set(shape_all.VARIANT_OF), {"reg47", "gp47", "excl", "excl0"})
+
+    def test_show_params_by_circuit(self):
+        import shape_all
+        self.assertEqual(shape_all.show_params("reg47", "show"), [2, 4, 7, 64, 8, 20])
+        self.assertEqual(shape_all.show_params("gp47", "show"), [2, 4, 7, 64])
+        self.assertEqual(shape_all.show_params("excl", "show_excl"), [2, 2, 8, 64, 8, 20, 20])
+        self.assertEqual(shape_all.show_params("excl0", "show_excl"), [2, 2, 8, 64, 20])
+        self.assertEqual(shape_all.show_params("excl", "show"), [2, 2, 8, 64, 8, 20])
+        self.assertEqual(shape_all.show_params("excl0", "show"), [2, 2, 8, 64])
+        self.assertIsNone(shape_all.show_params("reg47", "jwt_2k"))
+        self.assertEqual(shape_all.show_params("headline", "show"), [2, 2, 8, 64, 8, 20])
+
+    def test_show_excl_uses_the_show_key(self):
+        import shape_all
+        self.assertEqual(shape_all.pk_name("2k", "show_excl"), "2k_show_proving.key")
+        self.assertEqual(shape_all.pk_name("2k", "show"), "2k_show_proving.key")
+        self.assertEqual(shape_all.pk_name("2k", "jwt_2k"), "2k_prepare_proving.key")

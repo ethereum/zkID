@@ -12,6 +12,16 @@
    "args": []
   },
   {
+   "id": "S-D-sd_d8_r12",
+   "matrix_id": "S-D",
+   "cmd": "generic",
+   "stage": "variant/S-D-sd_d8_r12",
+   "config": "variant",
+   "visits": 4,
+   "warm": 5,
+   "args": []
+  },
+  {
    "id": "S-D-sd_d8_r16",
    "matrix_id": "S-D",
    "cmd": "generic",

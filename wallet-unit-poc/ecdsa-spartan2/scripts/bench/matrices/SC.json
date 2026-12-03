@@ -1,0 +1,155 @@
+{
+ "matrix_id": "SC",
+ "cells": [
+  {
+   "id": "SC-ctl-headline",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-ctl-headline",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_def",
+   "request": "R-AGE"
+  },
+  {
+   "id": "SC-ctl-main",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-ctl-main",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_def",
+   "request": "R-AGE"
+  },
+  {
+   "id": "SC-headline-pid",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-headline-pid",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_pid",
+   "request": "R-AGE"
+  },
+  {
+   "id": "SC-main-pid",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-main-pid",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_pid",
+   "request": "R-AGE"
+  },
+  {
+   "id": "SC-reg47-br",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-reg47-br",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_inc",
+   "request": "R-BR"
+  },
+  {
+   "id": "SC-reg47-inc",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-reg47-inc",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_inc",
+   "request": "R-INC"
+  },
+  {
+   "id": "SC-gp47-br",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-gp47-br",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_inc",
+   "request": "R-BR"
+  },
+  {
+   "id": "SC-gp47-inc",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-gp47-inc",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_inc",
+   "request": "R-INC"
+  },
+  {
+   "id": "SC-excl-pid",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-excl-pid",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_pid",
+   "request": "R-EXCL"
+  },
+  {
+   "id": "SC-excl0-pid",
+   "matrix_id": "SC",
+   "cmd": "run",
+   "stage": "sc/SC-excl0-pid",
+   "config": "sc",
+   "visits": 6,
+   "warm": 5,
+   "args": [
+    "--size",
+    "2k"
+   ],
+   "fixture": "F_pid",
+   "request": "R-EXCL"
+  }
+ ]
+}

@@ -40,16 +40,19 @@ def stage_root():
 
 
 def worktrees():
-    """OPENACPLUS_WORKTREES: a directory holding one worktree per config (v1, main, issuer, revocation, combined, headline)."""
+    """OPENACPLUS_WORKTREES: a directory holding one worktree per config (main, issuer, revocation, combined, headline, sc-*)."""
     root = os.environ.get("OPENACPLUS_WORKTREES")
     if not root:
         sys.exit("OPENACPLUS_WORKTREES is not set: point it at the directory holding one worktree per config")
     return os.path.abspath(os.path.expanduser(root))
 
 
+# Scenario configs live in sc-* worktrees; `variant` cells are built from the combined worktree.
+WORKTREE_DIR = {"variant": "combined", "reg47": "sc-reg47", "gp47": "sc-gp47", "excl": "sc-excl", "excl0": "sc-excl0"}
+
+
 def worktree(config):
-    """Worktree for a stage config; `variant` cells are built from the combined worktree."""
-    return os.path.join(worktrees(), "combined" if config == "variant" else config)
+    return os.path.join(worktrees(), WORKTREE_DIR.get(config, config))
 
 
 def require_worktree(config):
@@ -96,6 +99,15 @@ def hardlink_or_copy(src, dst):
         shutil.copy2(src, dst)
 
 
+def clone_or_copy(src, dst):
+    """Copy-on-write clone `src` to `dst` (APFS `cp -c`), so the copy shares no inode with `src`; plain copy elsewhere."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.exists(dst):
+        os.unlink(dst)
+    if subprocess.run(["cp", "-c", src, dst], capture_output=True).returncode != 0:
+        shutil.copy2(src, dst)
+
+
 def append_jsonl(path, row):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "a") as f:
@@ -109,7 +121,9 @@ def read_jsonl(path):
 
 # Show template params per worktree config (v1's Show is Show(128), so null) and JWT params per size.
 SHOW_PARAMS = {"v1": None, "main": [2, 2, 8, 64], "issuer": [2, 2, 8, 64, 8], "revocation": [2, 2, 8, 64, 10],
-               "combined": [2, 2, 8, 64, 8, 10], "headline": [2, 2, 8, 64, 8, 20]}
+               "combined": [2, 2, 8, 64, 8, 10], "headline": [2, 2, 8, 64, 8, 20],
+               # Scenario configs: (4,7) policy capacity, and ShowExcl's trailing exclusion depth.
+               "reg47": [2, 4, 7, 64, 8, 20], "gp47": [2, 4, 7, 64], "excl": [2, 2, 8, 64, 8, 20, 20], "excl0": [2, 2, 8, 64, 20]}
 JWT_PARAMS = {"jwt": [1920, 1900, 4, 50, 128], "jwt_1k": [1280, 960, 4, 50, 128], "jwt_2k": [2048, 2000, 4, 50, 128],
               "jwt_4k": [4096, 4000, 4, 50, 128], "jwt_8k": [8192, 8000, 4, 50, 128]}
 
@@ -180,3 +194,27 @@ def path_lens(show_input):
         v = json.load(f)
     one = lambda x: int(x[0] if isinstance(x, list) else x)
     return one(v.get("issuerTreeDepth", 0)), one(v.get("revocationDepth", 0))
+
+
+def excl_path_len(show_input):
+    """exclusionDepth from a Show input JSON; 0 for a circuit without the exclusion register."""
+    with open(show_input) as f:
+        v = json.load(f).get("exclusionDepth", 0)
+    return int(v[0] if isinstance(v, list) else v)
+
+
+def population_from_roots(roots):
+    """{"issuers", "revoked", "excluded"} for the registries a roots file records; None when it records none."""
+    pop = {k: roots[k] for k in ("issuers", "revoked", "excluded") if k in roots}
+    return pop or None
+
+
+def update_meta(cell, updates):
+    """Merge `updates` into a staged cell's meta.json without touching anything else."""
+    p = os.path.join(cell, "meta.json")
+    with open(p) as f:
+        meta = json.load(f)
+    meta.update(updates)
+    with open(p, "w") as f:
+        json.dump(meta, f, indent=1)
+    return meta

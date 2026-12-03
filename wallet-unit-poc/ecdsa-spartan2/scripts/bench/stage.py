@@ -75,12 +75,15 @@ def bundle_binary(binary, dest_dir, libdirs=None):
     return total
 
 
-def stage_key(src, dst, store):
-    """Hardlink identical key files through a content-addressed store."""
+def stage_key(src, dst, store, clone=False):
+    """Hardlink identical key files through a content-addressed store.
+
+    A new blob is a hardlink of `src`, or with `clone` a copy-on-write clone so the store never shares an inode with a worktree key.
+    """
     digest = sl.sha256_file(src)
     blob = os.path.join(store, digest)
     if not os.path.exists(blob):
-        sl.hardlink_or_copy(src, blob)
+        (sl.clone_or_copy if clone else sl.hardlink_or_copy)(src, blob)
     sl.hardlink_or_copy(blob, dst)
     return digest
 
@@ -113,14 +116,33 @@ def root_limbs(root):
     return [str(r >> 128), str(r & ((1 << 128) - 1))]
 
 
-def apply_registry_roots(expected, roots, d_rev):
+ROOT_NAMES = ("issuerRoot", "revocationRoot", "exclusionRoot")
+
+
+def parse_root_layout(text):
+    """`issuerRoot:1,revocationRoot:3` -> {name: public index of the root's hi limb}. Each root takes two indices."""
+    layout = {}
+    for item in text.split(","):
+        name, sep, at = item.partition(":")
+        if not sep or name not in ROOT_NAMES or name in layout or not at.isdigit() or int(at) < 1:
+            raise ValueError(f"bad root layout item {item!r}")
+        layout[name] = int(at)
+    idx = sorted(layout.values())
+    if any(b - a < 2 for a, b in zip(idx, idx[1:])):
+        raise ValueError(f"root layout {text!r} overlaps")
+    return layout
+
+
+def apply_registry_roots(expected, roots, d_rev, layout=None, d_excl=0):
     """Check the circuit's evaluated roots against the registry's and keep the registry's.
 
-    Show public values start [expressionResult, issuerRoot hi, lo, revocationRoot hi, lo] (public index = witness - 1).
+    Show public values start [expressionResult, issuerRoot hi, lo, revocationRoot hi, lo] (public index = witness - 1);
+    `layout` places the roots elsewhere (ShowExcl appends exclusionRoot at 5, excl0 has it at 1). A root whose tree
+    depth is 0 is not checked.
     """
-    want = {1: root_limbs(roots["issuerRoot"])}
-    if d_rev:
-        want[3] = root_limbs(roots["revocationRoot"])
+    layout = layout or {"issuerRoot": 1, "revocationRoot": 3}
+    skip = {"revocationRoot": not d_rev, "exclusionRoot": not d_excl}
+    want = {at: root_limbs(roots[name]) for name, at in layout.items() if not skip.get(name)}
     for at, limbs in want.items():
         if expected["show_public"][at:at + 2] != limbs:
             raise RuntimeError(f"circuit root at public index {at} differs from the registry root")
@@ -140,16 +162,16 @@ def emit_expected(cell, size, attempts=3):
 
 def stage_product(a):
     eco = os.path.join(a.worktree, "wallet-unit-poc", "ecdsa-spartan2")
-    cell = sl.cell_dir(a.config, a.cell)
+    cell = sl.cell_dir(a.stage_dir or a.config, a.cell)
     if os.path.exists(cell):
         shutil.rmtree(cell)
     docs = os.path.join(cell, "docs")
     os.makedirs(os.path.join(docs, "keys"))
-    artifacts = bundle_binary(os.path.join(eco, "target", "release", sl.BIN_NAME), cell)
+    artifacts = bundle_binary(a.binary or os.path.join(eco, "target", "release", sl.BIN_NAME), cell, a.libdir or None)
     store = os.path.join(sl.stage_root(), "_store")
     keys = {}
     for k in KEY_FILES:
-        keys[f"{a.size}_{k}"] = stage_key(os.path.join(eco, "keys", f"{a.size}_{k}"), os.path.join(docs, "keys", k), store)
+        keys[f"{a.size}_{k}"] = stage_key(os.path.join(eco, "keys", f"{a.size}_{k}"), os.path.join(docs, "keys", k), store, a.clone_keys)
         if k.endswith("verifying.key"):
             stage_digest(os.path.join(eco, "keys", f"{a.size}_{k}"), os.path.join(docs, "keys", k))
     shutil.copy2(a.jwt_input, os.path.join(docs, "jwt_input.json"))
@@ -165,6 +187,9 @@ def stage_product(a):
     meta["show_params"], meta["jwt_params"] = sl.product_params(a.config, a.size)
     if a.label_config and a.label_config != a.config:
         meta["variant_of"] = a.config
+    if a.d_excl:
+        meta["d_excl"] = a.d_excl
+        meta["excl_path_len"] = sl.excl_path_len(a.show_input)
     meta["roots_source"] = "registry" if a.roots else "circuit"
     if a.population:
         meta["population"] = json.loads(a.population)
@@ -183,11 +208,14 @@ def stage_product(a):
     emit_expected(cell, a.size)
     if a.roots:
         roots = json.load(open(a.roots))
-        if "issuers" in roots:
-            meta["population"] = {"issuers": roots["issuers"], "revoked": roots["revoked"]}
+        if sl.population_from_roots(roots):
+            meta["population"] = sl.population_from_roots(roots)
         meta["roots_sha256"] = sl.sha256_file(a.roots)
         path = os.path.join(docs, "expected.json")
-        expected = apply_registry_roots(json.load(open(path)), roots, a.d_rev)
+        layout = parse_root_layout(a.root_layout) if a.root_layout else None
+        if layout:
+            meta["roots_layout"] = a.root_layout
+        expected = apply_registry_roots(json.load(open(path)), roots, a.d_rev, layout, a.d_excl)
         json.dump(expected, open(path, "w"))
         json.dump(meta, open(os.path.join(cell, "meta.json"), "w"), indent=1)
     return cell
@@ -256,6 +284,12 @@ def main(argv=None):
     p.add_argument("--population", help='JSON {"issuers", "revoked"} for inputs without a roots file')
     p.add_argument("--d-iss", type=int, default=0, dest="d_iss")
     p.add_argument("--d-rev", type=int, default=0, dest="d_rev")
+    p.add_argument("--d-excl", type=int, default=0, dest="d_excl")
+    p.add_argument("--root-layout", dest="root_layout", help="public index of each root's hi limb, e.g. issuerRoot:1,revocationRoot:3,exclusionRoot:5")
+    p.add_argument("--stage-dir", dest="stage_dir", help="subtree of stage/ to stage into (default: the config)")
+    p.add_argument("--binary", help="binary to bundle (default: the worktree's target/release build)")
+    p.add_argument("--libdir", action="append", help="directory holding the binary's @rpath dylibs (repeatable)")
+    p.add_argument("--clone-keys", action="store_true", dest="clone_keys", help="copy-on-write clone new keys into _store instead of hardlinking worktree files")
     g = sub.add_parser("generic")
     g.add_argument("--binary", required=True)
     g.add_argument("--cell", required=True)

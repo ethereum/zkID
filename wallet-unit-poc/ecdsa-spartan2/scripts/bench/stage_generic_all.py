@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage the generic-path cells from inputs.jsonl: layout from the .sym, `generic setup`, then stage.py generic.
 
-Show cells time Show alone; sn_jwt_* cells are Prepare-only (`linked: false`).
+Show cells time Show alone. S-N cells are shape-only and not staged.
 """
 import json
 import os
@@ -18,18 +18,14 @@ CIRCUIT_COMMIT_FALLBACK = "fe571a5"
 def cells_for(row):
     """[(stage cell id, role, n_claims)] for an INPUT row; empty when the row is not a generic cell."""
     name, mid, wl = row["cell"], row["matrix_id"], row["workload"]
-    if name.startswith("sn_jwt_n"):
-        return [(f"S-N-{name}", "prepare", int(name.rsplit("n", 1)[1]))]
-    if name == "sn_show_n2" and mid == "A1":
-        return [("S-N-sn_show_n2", "show", 2)]
     if name == "sn_show_n2" and mid == "S-D":
         return [("S-D-sn_show_n2", "show", 2)]
-    if name.startswith("sn_show_n") and name != "sn_show_n2":
-        return [(f"S-N-{name}", "show", int(name.rsplit("n", 1)[1]))]
     if name.startswith("sd_"):
         return [(f"S-D-{name}", "show", 2)]
     if name.startswith("smt_c_") and wl == "w3":
         return [(f"S-MT-{name}", "show", 2)]
+    if name == "smt_c_m4_t7" and wl == "w2":
+        return [("W-w2", "show", 2)]
     return []
 
 
@@ -83,7 +79,7 @@ def stage_cell(row, cell, role, n):
             sys.exit(f"{cell}: setup failed: {r.stderr[-300:]}")
         open(setup_out, "w").write(r.stdout.strip().splitlines()[-1])
     stage.main(["generic", "--binary", binary, "--cell", cell, "--keys", kd, "--wtns", row["wtns_path"], "--layout", lay,
-                "--matrix-id", next(p for p in ("S-N", "S-D", "S-MT") if cell.startswith(p + "-")),
+                "--matrix-id", next(p for p in ("S-D", "S-MT", "W") if cell.startswith(p + "-")),
                 "--meta", json.dumps(build_meta(row, role, setup_out))] + ([] if role == "prepare" else ["--show-input", row["input_path"]]))
 
 
