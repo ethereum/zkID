@@ -558,7 +558,7 @@ pub fn issuer_root_from_show_public_values(public_values: &[Scalar]) -> Result<B
 }
 
 /// Recombine the `show` proof's `revocationRoot[hi, lo]` limbs into the 256-bit
-/// revocation registry root (`0` for an empty registry).
+/// revocation registry root (the sentinel leaf hash for an empty registry).
 pub fn revocation_root_from_show_public_values(public_values: &[Scalar]) -> Result<BigInt, String> {
     root_from_show_public_values(public_values, SHOW_REVOCATION_ROOT_INDEX, "revocation root")
 }

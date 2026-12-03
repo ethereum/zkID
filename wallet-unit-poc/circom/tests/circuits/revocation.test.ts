@@ -102,10 +102,11 @@ describe("RevocationCheck", () => {
     await circuit.expectPass(checkInputs(witness), { root: toLimbs(registry.root) });
   });
 
-  it("outputs root 0 for an empty registry", async () => {
-    const witness = buildRevocationWitness(ISSUER, generateRevocationValue(), createRevocationRegistry(), MAX_DEPTH);
+  it("outputs the sentinel leaf hash for an empty registry", async () => {
+    const registry = createRevocationRegistry();
+    const witness = buildRevocationWitness(ISSUER, generateRevocationValue(), registry, MAX_DEPTH);
 
-    await circuit.expectPass(checkInputs(witness), { root: [0n, 0n] });
+    await circuit.expectPass(checkInputs(witness), { root: toLimbs(registry.root) });
   });
 
   it("rejects a revoked commitment", async () => {

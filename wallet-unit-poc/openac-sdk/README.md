@@ -127,7 +127,7 @@ Reuse a `PrecomputedCredential` across sessions only for predicates over the sam
 
 ## Revocation
 
-The credential carries `revocation_value`: a random 32-byte revocation value `r` as base64url, signed by the issuer. Its revocation commitment is `v = sha256(be32(x) || be32(y) || be32(r) || be32(3))` for the issuer key `(x, y)`. `present()` proves that `v`, derived from the signed `r` and the issuer key the credential verifies under, is not revoked, and the proof outputs the registry root it was built against (`0` for an empty registry).
+The credential carries `revocation_value`: a random 32-byte revocation value `r` as base64url, signed by the issuer. Its revocation commitment is `v = sha256(be32(x) || be32(y) || be32(r) || be32(3))` for the issuer key `(x, y)`. `present()` proves that `v`, derived from the signed `r` and the issuer key the credential verifies under, is not revoked, and the proof outputs the registry root it was built against (for an empty registry, the hash of its sentinel leaf, `createRevocationRegistry().root`).
 
 There is a single revocation registry shared by all issuers. With one registry per issuer, the revocation root in a proof would name the issuer and undo [issuer hiding](#issuer-hiding). The issuer key in `v` keeps equal values under different issuers apart. `r` must be unpredictable, since anyone who knows `r` and the issuer key can compute `v`.
 

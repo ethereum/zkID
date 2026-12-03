@@ -74,7 +74,7 @@ export interface ProofPublicValues {
    * commitment, not proof outputs.
    */
   expressionResult: boolean;
-  /** Root of the revocation tree the credential was proven absent from; 0 for an empty registry. */
+  /** Root of the revocation tree the credential was proven absent from; the sentinel leaf hash for an empty registry. */
   revocationRoot: bigint;
 }
 
