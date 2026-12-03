@@ -119,7 +119,7 @@ Reuse a `PrecomputedCredential` across sessions only for predicates over the sam
 
 ## Revocation
 
-The credential carries `revocation_value`: a random 32-byte revocation value `r` as base64url, signed by the issuer. Its revocation commitment is `v = sha256(be32(x) || be32(y) || be32(r) || be32(3))` for the issuer key `(x, y)`. `present()` proves that `v`, derived from the signed `r` and the issuer key the credential verifies under, is not revoked, and the proof outputs the registry root it was built against (`0` for an empty registry).
+The credential carries `revocation_value`: a random 32-byte revocation value `r` as base64url, signed by the issuer. Its revocation commitment is `v = sha256(be32(x) || be32(y) || be32(r) || be32(3))` for the issuer key `(x, y)`. `present()` proves that `v`, derived from the signed `r` and the issuer key the credential verifies under, is not revoked, and the proof outputs the registry root it was built against (for an empty registry, the hash of its sentinel leaf, `createRevocationRegistry().root`).
 
 `r` must be unpredictable, since anyone who knows `r` and the issuer key can compute `v`.
 
@@ -194,7 +194,7 @@ const result = await openac.verify(
 1. **Shared commitment**: byte-equality of `comm_W_shared` between the Prepare and Show instances, tying both proofs to the same underlying credential.
 2. **Both SNARKs verify** against the supplied verifying keys.
 3. **Statement binding**: the Show proof's public values must equal what the verifier recomputes from its own `nonce` (freshness/replay) and compiled policy (no policy swap).
-4. **Revocation**: `isValidRevocationRoot` accepts the root the Show proof outputs for the proven issuer. Check it against that issuer's registry: with several issuers, a root from another issuer's registry (or root 0 of an empty one) would not cover this credential.
+4. **Revocation**: `isValidRevocationRoot` accepts the root the Show proof outputs for the proven issuer. Check it against that issuer's registry: with several issuers, a root from another issuer's registry (or the root of an empty one) would not cover this credential.
 5. **Claim normalization**: the `decodeFlags` and `claimFormats` in the Prepare proof's public IO must match what the policy requires, so the policy was evaluated over the credential's claim values in the formats it compares against rather than over `0` or a differently normalized value.
 
 ### Issuer trust is yours to enforce

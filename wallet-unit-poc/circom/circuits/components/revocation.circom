@@ -1,7 +1,6 @@
 pragma circom 2.2.3;
 
 include "circomlib/circuits/sha256/sha256.circom";
-include "circomlib/circuits/comparators.circom";
 include "@zk-kit/lean-imt-plus-sha256.circom/src/lean-imt-plus-sha256.circom";
 
 /// @title AnchoredLimbsToBits
@@ -70,8 +69,8 @@ template RevocationCommitment() {
 /// @notice Proves the credential's revocation commitment (see RevocationCommitment) is not in the
 ///         LeanIMT+ (SHA-256) tree of revoked commitments.
 /// @notice Every 256-bit value is a pair of 128-bit limbs [hi, lo].
-/// @notice Outputs the tree root, or [0, 0] for an empty registry (depth 0), which
-///         is the root the registry reports while empty.
+/// @notice Outputs the tree root. An empty registry holds only the sentinel leaf, so its
+///         root is the sentinel leaf hash (depth 0, leafIndex 0, leaf (0, 0)).
 /// @param MAX_DEPTH maximum tree depth
 template RevocationCheck(MAX_DEPTH) {
     signal input issuerKeyBits[512];
@@ -95,7 +94,5 @@ template RevocationCheck(MAX_DEPTH) {
     tree.depth <== depth;
     tree.siblings <== siblings;
 
-    signal isEmpty <== IsZero()(depth);
-    root[0] <== (1 - isEmpty) * tree.out[0];
-    root[1] <== (1 - isEmpty) * tree.out[1];
+    root <== tree.out;
 }
