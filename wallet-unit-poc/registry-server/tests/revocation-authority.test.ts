@@ -26,12 +26,14 @@ describe("RevocationRegistryAuthority", () => {
   });
 
   it("accepts the empty root while current and for rootDuration after the first revocation", () => {
-    expect(authority.isValidRoot(0n)).toBe(true);
+    const emptyRoot = authority.root;
+    expect(emptyRoot).toBe(new RevocationRegistry([], sha256Scheme).root);
+    expect(authority.isValidRoot(emptyRoot)).toBe(true);
     authority.revoke(1n);
     now += 59;
-    expect(authority.isValidRoot(0n)).toBe(true);
+    expect(authority.isValidRoot(emptyRoot)).toBe(true);
     now += 1;
-    expect(authority.isValidRoot(0n)).toBe(false);
+    expect(authority.isValidRoot(emptyRoot)).toBe(false);
   });
 
   it("unrevokes and updates commitments", () => {

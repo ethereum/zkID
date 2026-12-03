@@ -52,7 +52,7 @@ export function createRevocationRegistry(commitments: bigint[] = []): Revocation
   return new RevocationRegistry(commitments, sha256Scheme);
 }
 
-/** Show circuit revocation inputs for `value` under `issuer` against `registry` (empty registry: root 0). */
+/** Show circuit revocation inputs for `value` under `issuer` against `registry`. */
 export function buildRevocationWitness(
   issuer: IssuerKeyPoint,
   value: bigint,
@@ -60,26 +60,16 @@ export function buildRevocationWitness(
   maxDepth: number,
 ): RevocationWitness {
   const commitment = computeRevocationCommitment(issuer, value);
-  const zero = () => [0n, 0n];
-  const witness: RevocationWitness = {
-    revocationValue: toLimbs(value),
-    revocationLeafValue: zero(),
-    revocationLeafNextValue: zero(),
-    revocationLeafIndex: 0n,
-    revocationDepth: 0n,
-    revocationSiblings: Array.from({ length: maxDepth }, zero),
-  };
-
-  if (registry.root === 0n) return witness;
-
   const proof = registry.generateProof(commitment);
   if (proof.proofType !== PROOF_TYPE.NON_MEMBERSHIP) throw new Error("credential is revoked");
   if (proof.siblings.length > maxDepth) throw new Error("revocation tree is deeper than maxDepth");
 
-  witness.revocationLeafValue = toLimbs(proof.leaf.value);
-  witness.revocationLeafNextValue = toLimbs(proof.leaf.nextValue);
-  witness.revocationLeafIndex = BigInt(proof.leafIndex);
-  witness.revocationDepth = BigInt(proof.siblings.length);
-  proof.siblings.forEach((sibling, i) => (witness.revocationSiblings[i] = toLimbs(sibling)));
-  return witness;
+  return {
+    revocationValue: toLimbs(value),
+    revocationLeafValue: toLimbs(proof.leaf.value),
+    revocationLeafNextValue: toLimbs(proof.leaf.nextValue),
+    revocationLeafIndex: BigInt(proof.leafIndex),
+    revocationDepth: BigInt(proof.siblings.length),
+    revocationSiblings: Array.from({ length: maxDepth }, (_, i) => toLimbs(proof.siblings[i] ?? 0n)),
+  };
 }

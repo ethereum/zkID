@@ -44,7 +44,10 @@ export class RevocationRegistryAuthority {
     this.clock = options.clock ?? systemClock;
   }
 
-  /** `0` while empty. Unlike the issuer registry, the empty root is a valid root. */
+  /**
+   * The hash of the sentinel leaf while empty. Unlike the issuer registry, the
+   * empty root is a valid root.
+   */
   get root(): bigint {
     return this.tree.root;
   }
@@ -105,7 +108,7 @@ export class RevocationRegistryAuthority {
 
   /**
    * Whether a presentation's revocation root is accepted: the current root
-   * (including `0` while empty), or one superseded less than `rootDuration`
+   * (including the empty registry's), or one superseded less than `rootDuration`
    * seconds ago.
    */
   isValidRoot(root: BigNumberish): boolean {

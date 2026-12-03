@@ -114,11 +114,13 @@ describe("buildRevocationWitness", () => {
   const value = generateRevocationValue();
   const commitment = computeRevocationCommitment(ISSUER, value);
 
-  it("proves against root 0 for an empty registry", () => {
+  it("proves against the sentinel leaf for an empty registry", () => {
     const w = buildRevocationWitness(ISSUER, value, createRevocationRegistry());
 
     expect(w.revocationDepth).toBe(0n);
+    expect(w.revocationLeafIndex).toBe(0n);
     expect(w.revocationLeafValue).toEqual([0n, 0n]);
+    expect(w.revocationLeafNextValue).toEqual([0n, 0n]);
     expect(w.revocationSiblings).toHaveLength(REVOCATION_MAX_DEPTH);
     expect(fromLimbs(w.revocationValue[0]!, w.revocationValue[1]!)).toBe(value);
   });

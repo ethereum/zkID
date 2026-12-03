@@ -121,10 +121,7 @@ export class RegistryClient {
    */
   async syncRevocationRegistry(): Promise<RevocationRegistry> {
     const info = await this.getRevocationRegistry();
-    const registry =
-      info.leaves.length === 0
-        ? new RevocationRegistry([], revocationSha256Scheme)
-        : RevocationRegistry.fromLeaves(info.leaves, revocationSha256Scheme);
+    const registry = RevocationRegistry.fromLeaves(info.leaves, revocationSha256Scheme);
     if (registry.root !== info.root) {
       throw new RegistryClientError(0, "ROOT_MISMATCH", "The revocation slots do not reproduce the served root");
     }
