@@ -16,6 +16,8 @@ Raw rows and generated output go to `$OPENACPLUS_BENCH_ROOT`, never into git.
 `main` is the v6.0.0 release plus the `openac_bench` binary. `combined`, `headline`, `issuer` and `revocation` are the registry configs merged with v6.0.0. The scenario configs are `sc-gp47` and `sc-excl0` (on `main`) and `sc-reg47` and `sc-excl` (on `headline`).
 After pulling, recompile, rerun key setup and restage.
 
+The matrices cover the v6 window only: A1 at 2k (main, issuer, revocation, combined, headline), A2 combined 4k, S-B, S-D (with `sd_d8_r12`), S-MT, S-P, W, SC and PM-SC. The v1, 1k, 8k, X2 and S-N matrices are gone; S-N cells are shape-only.
+
 ## Prerequisites
 
 - Rust (the toolchain the repo builds with).
@@ -132,10 +134,10 @@ python3 peakmem.py --config headline --cell A1-headline-2k --runs 3
 for c in SC-excl-pid SC-excl0-pid SC-reg47-inc; do python3 peakmem.py --config sc --cell $c --runs 3; done   # PM-SC
 ```
 
-**5. Registry runs.** From any worktree's `wallet-unit-poc/circom` (the bench calls the `@coordination-network/*` packages directly). Install once: `yarn install --immutable`. The bench takes one population per process (`--pops`). Its defaults are revocation 1024, 32768 and 1,046,528, and issuer 256 and 65,536 (the larger one is beyond the built circuit). Add `--smoke` for a quick check.
+**5. Registry runs.** From any worktree's `wallet-unit-poc/circom` (the bench calls the `@coordination-network/*` packages directly, `revocation-registry` 0.4.0 and `issuer-registry` 0.3.0, with no HTTP or contracts). Install once: `yarn install --immutable`. The bench takes one population per process (`--pops`). Its defaults are revocation 1024, 32768 and 1,046,528, and issuer 256 and 65,536. The 65,536 population is beyond the D_iss 8 circuit, so leave it out. Add `--smoke` for a quick check.
 ```
 export NODE_OPTIONS="--expose-gc --max-old-space-size=16384"
-for p in 256 65536 1024 32768 1046528; do npx tsx scripts/benchmarks/registry-bench.ts --pops $p; done
+for p in 256 1024 32768 1046528; do npx tsx scripts/benchmarks/registry-bench.ts --pops $p; done
 ```
 The bench writes `$OPENACPLUS_BENCH_ROOT/registry/registry.jsonl`.
 
@@ -161,7 +163,9 @@ Tests: `python3 -m unittest discover tests` from this directory, and `NODE_OPTIO
 
 - AC power, lid open, no Xcode, Android Studio or browsers.
 - Nothing else compiling or testing. Check with `ps -Ao %cpu,command -r | head`.
-- `run_matrix.py` runs an idle gate before every visit: no `cargo`, `rustc` or emulator running, no `gradle`, `flutter` or `circom` above 5% CPU, total CPU under 100%, nominal thermal pressure. A gate that does not clear within its timeout fails the visit. Do not use `--no-gate` outside smoke runs.
+- `run_matrix.py` runs an idle gate before every visit: no `cargo`, `rustc` or emulator running, no `gradle`, `flutter` or `circom` above 5% CPU, total CPU under `--cpu-limit` percent (default 100), nominal thermal pressure. A gate that does not clear within its timeout fails the visit. Do not use `--no-gate` outside smoke runs.
+- The pause between visits is `--gap` seconds. Without it, `$OPENACPLUS_BENCH_ROOT/gap-overrides.json` (`{"<run id>": seconds}`) sets it per run id, else 30 s. An explicit `--gap` wins.
+- A visit killed by a signal (the witnesscalc crash) is retried up to 6 times, waiting at least 10 s, with the gate and a CONTROL row per attempt. Slow or failing runs are not retried. When a visit has no kept rows after 6 crashes, `run_matrix.py` lists it at the end and exits non-zero.
 - Run Node producers from clean trees with `--expose-gc`.
 - A visit that overlaps other work is untrusted. Move that run aside and redo it.
 
