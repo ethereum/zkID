@@ -3,7 +3,7 @@ import { circomkit } from "../common/index.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { generateShowCircuitParams, generateShowInputs, signDeviceNonce } from "../../src/show.ts";
 import { bindPredicateName } from "../common/claim-identity.ts";
-import { witnessIndices } from "../common/witness-signals.ts";
+import { witnessValues } from "../common/witness-signals.ts";
 import { buildRevocationWitness, createRevocationRegistry, toLimbs, bytesToBigInt } from "../../src/revocation.ts";
 import { randomBytes } from "crypto";
 import assert from "assert";
@@ -105,16 +105,16 @@ describe("Complete Flow: Register (JWT) → Show Circuit", () => {
       await bindPredicateName(showInputs, 0, 0, "roc_birthday");
 
       // The issuer key and revocation value Show proves against are the JWT circuit's.
-      const [keyX, keyY, hi, lo] = await witnessIndices(jwtCircuit, [
+      const [keyX, keyY, hi, lo] = await witnessValues(jwtCircuit, jwtWitness, [
         "main.pubKeyX",
         "main.pubKeyY",
         "main.RevocationValue[0]",
         "main.RevocationValue[1]",
       ]);
-      const issuer = { x: jwtWitness[keyX], y: jwtWitness[keyY] };
+      const issuer = { x: keyX, y: keyY };
       const registry = createRevocationRegistry(Array.from({ length: 5 }, () => bytesToBigInt(randomBytes(32))));
       const revocation = buildRevocationWitness(issuer, mockData.revocationValue, registry, REVOCATION_MAX_DEPTH);
-      revocation.revocationValue = [jwtWitness[hi], jwtWitness[lo]];
+      revocation.revocationValue = [hi, lo];
 
       await showCircuit.expectPass(
         { ...showInputs, ...revocation },

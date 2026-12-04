@@ -19,8 +19,8 @@ default = ["native-witness"]
 native-witness = ["dep:witnesscalc-adapter"]
 
 [dependencies]
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", branch = "openac-sdk", default-features = false }
-circom-scotia = { git = "https://github.com/0xVikasRushi/circom-scotia", branch="feat/spartan2", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }
+circom-scotia = { git = "https://github.com/0xVikasRushi/circom-scotia", rev = "bd39c019dba20d32ce5727e2408632dbca269e82", default-features = false }
 
 bellpepper = "0.4.0"
 bellpepper-core = "0.4.0"
@@ -35,6 +35,9 @@ memmap2 = "0.9.8"
 witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support", optional = true }
 num-bigint = "0.4.6"
 base64 = "0.22"
+
+[dev-dependencies]
+sha3 = "0.10"
 
 [build-dependencies]
 witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support", optional = true }

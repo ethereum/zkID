@@ -1,6 +1,6 @@
 {
   "name": "openac-sdk",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "OpenAC SDK — Privacy-preserving identity verification using zero-knowledge proofs. Create and verify ZK proofs from JWT credentials.",
   "type": "module",
   "main": "./dist/index.js",
@@ -20,7 +20,8 @@
     "wasm/pkg",
     "assets/**/*.wasm",
     "assets/**/*.js",
-    "assets/keys/*.key"
+    "assets/keys/*.key",
+    "assets/package.json"
   ],
   "scripts": {
     "build": "tsup",

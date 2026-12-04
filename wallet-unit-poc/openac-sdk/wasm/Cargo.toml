@@ -18,7 +18,7 @@ js-sys = "0.3"
 bincode = "1.3.3"
 getrandom = { version = "0.2", features = ["js"] }
 ff = { version = "0.13.0", features = ["derive"] }
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", branch = "openac-sdk", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }
 console_error_panic_hook = "0.1"
 rand = "0.8"
 
