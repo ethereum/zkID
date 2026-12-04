@@ -112,6 +112,18 @@ const bigintReplacer = (_k: string, v: unknown) => (typeof v === "bigint" ? v.to
 
 const limbsToBigInt = (limbs: string[]): bigint => (BigInt(limbs[0]) << 128n) | BigInt(limbs[1]);
 
+// hw.model exists only on macOS; CI runs the stub smoke on Linux.
+function hostModel(): string {
+  if (process.platform === "darwin") return execFileSync("sysctl", ["-n", "hw.model"], { encoding: "utf8" }).trim();
+  try {
+    return fs.readFileSync("/sys/devices/virtual/dmi/id/product_name", "utf8").trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+const HOST = { platform: process.platform === "darwin" ? "macos" : process.platform, product_model: hostModel() };
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const flag = (n: string) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
@@ -221,7 +233,7 @@ async function main(): Promise<void> {
 
     const meta = {
       iter: i, k, revoked, population: { issuers: issuerReg.size, revoked }, stub: benchBin.includes("stub"), bench_bin: benchBin,
-      d_iss: 8, d_rev: maxDepth, platform: "macos", product_model: execFileSync("sysctl", ["-n", "hw.model"], { encoding: "utf8" }).trim(),
+      d_iss: 8, d_rev: maxDepth, ...HOST,
       gc_exposed: typeof gc === "function", ...prov,
     };
     rows.push(...stalePair(first, refreshStage, second, meta));
