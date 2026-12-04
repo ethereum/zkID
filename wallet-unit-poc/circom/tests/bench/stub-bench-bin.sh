@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stands in for the staged openac_bench until its CLI is final: `present --stage D --input J --expected-roots R`.
+# Stands in for the staged openac_bench in the e2e test: `present --stage D --input J --expected-roots R`.
 # statement_ok compares the input's presented roots (<J>.roots.json) with the expected roots file.
 while [ $# -gt 0 ]; do
   case "$1" in

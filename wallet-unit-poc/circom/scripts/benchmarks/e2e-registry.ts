@@ -117,7 +117,9 @@ async function main(): Promise<void> {
   const revoked = Number(flag("--revoked") ?? 1048576 - 2048);
   const k = Number(flag("--k") ?? 100);
   const iters = Number(flag("--iters") ?? 3);
-  const out = flag("--out") ?? path.join(bench, args.includes("--smoke") ? "e2e/smoke" : "e2e", e2eFileName(k, revoked));
+  // A stub prover never produces measured rows, so it writes under the smoke directories.
+  const smoke = args.includes("--smoke") || benchBin.includes("stub");
+  const out = flag("--out") ?? path.join(bench, smoke ? "e2e/smoke" : "e2e", e2eFileName(k, revoked));
   assertSingleSetting(out, k, revoked);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-"));
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -135,7 +137,7 @@ async function main(): Promise<void> {
   const expand = (t: string, m: Record<string, string>) => t.split(/\s+/).map((w) => w.replace(/\{(\w+)\}/g, (_, k) => m[k]));
 
   const gc = (globalThis as { gc?: () => void }).gc;
-  requireGc(args.includes("--smoke") || benchBin.includes("stub"), gc);
+  requireGc(smoke, gc);
   const quiesce = () => gc?.();
   const commitment = computeRevocationCommitment(issuer, value);
 
@@ -170,7 +172,6 @@ async function main(): Promise<void> {
   const s0Reg = buildSeededRevocationRegistry(revoked, 1);
   const snapshot = s0Reg.export();
   const updates = seededCommitments("e2e-upd", 1, k * iters);
-  const smoke = args.includes("--smoke") || benchBin.includes("stub");
   const prov = {
     smoke,
     command: `npx tsx scripts/benchmarks/e2e-registry.ts ${args.join(" ")}`,
@@ -213,7 +214,7 @@ async function main(): Promise<void> {
     };
     rows.push(...stalePair(first, refreshStage, second, meta));
   }
-  const registryOut = flag("--registry-out") ?? path.join(path.dirname(out), smoke ? "../registry/smoke/registry-e2e.jsonl" : "../registry/registry-e2e.jsonl");
+  const registryOut = flag("--registry-out") ?? path.join(bench, "registry", smoke ? "smoke" : "", "registry-e2e.jsonl");
   fs.mkdirSync(path.dirname(registryOut), { recursive: true });
   fs.appendFileSync(registryOut, registryRows.map((r) => JSON.stringify(r)).join("\n") + "\n");
   fs.appendFileSync(out, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");

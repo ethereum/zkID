@@ -1,4 +1,8 @@
 import assert from "assert";
+import { execFileSync } from "child_process";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { acceptPresentation, assertOnlyRegistryFieldsChanged, composeRow, presentStages, stalePair, type Stage } from "../../scripts/benchmarks/e2e-registry.ts";
 
 describe("e2e registry helpers", () => {
@@ -55,5 +59,33 @@ describe("e2e registry helpers", () => {
     assert.ok(!update.stages.some((s) => s.name === "registry_update"));
     const keys = stale.stages.map((s) => `${s.name}#${s.attempt}`);
     assert.strictEqual(new Set(keys).size, keys.length);
+  });
+});
+
+describe("e2e-registry with the stub prover", function () {
+  this.timeout(120000);
+  const circom = path.resolve(__dirname, "..", "..");
+  const files = (dir: string): string[] =>
+    fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)) : [];
+
+  it("writes only under the smoke directories, with the registry rows in registry/smoke", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-root-"));
+    const base = path.join(root, "base.json");
+    fs.writeFileSync(base, JSON.stringify({
+      issuerKeyX: "11", issuerKeyY: "22", revocationValue: ["0", "12345"], revocationSiblings: Array(20).fill(["0", "0"]),
+    }));
+    try {
+      execFileSync(path.join(circom, "node_modules", ".bin", "tsx"), [
+        "scripts/benchmarks/e2e-registry.ts", "--bench-bin", path.join(circom, "tests", "bench", "stub-bench-bin.sh"),
+        "--base", base, "--revoked", "50", "--k", "2", "--iters", "1",
+      ], { cwd: circom, env: { ...process.env, OPENACPLUS_BENCH_ROOT: root }, stdio: "pipe" });
+      const rel = files(root).map((f) => path.relative(root, f)).filter((f) => f !== "base.json").sort();
+      assert.deepStrictEqual(rel, ["e2e/smoke/e2e-k2-r50.jsonl", "registry/smoke/registry-e2e.jsonl"]);
+      const rows = fs.readFileSync(path.join(root, "e2e/smoke/e2e-k2-r50.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      assert.deepStrictEqual(rows.map((r) => r.workload), ["registry_update", "stale_root_retry"]);
+      assert.ok(rows.every((r) => r.smoke === true && r.stub === true));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
