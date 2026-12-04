@@ -18,7 +18,9 @@ import stagelib as sl
 
 FORBIDDEN_ANY = ("qemu-system", "emulator", "cargo", "rustc")
 FORBIDDEN_ABOVE_5 = ("gradle", "flutter", "circom")
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 6
+# A crash burst can outlast one retry, so a retry waits at least this long.
+CRASH_WAIT = 10
 
 
 def gate_failures(procs, total_limit=100.0, thermal=0):
@@ -139,7 +141,7 @@ def run_visit(cell, run_id, p, ctl, bench_path, runner=subprocess.run, smoke=Fal
     gate_failed = False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if attempt > 1:
-            sleep(gap)
+            sleep(max(gap, CRASH_WAIT))
             passed = gate() if gate else None
             control = lambda ok, **more: sl.append_jsonl(bench_path, {**({"smoke": True} if smoke else {}), "kind": "CONTROL", "cell": cell["id"], "pass": p,
                                                                        "attempt": attempt, "idle_gate_pass": ok, **more, **snapshot()})
@@ -166,6 +168,16 @@ def run_visit(cell, run_id, p, ctl, bench_path, runner=subprocess.run, smoke=Fal
             print(f"{cell['id']} pass {p}: exit {r.returncode}", file=sys.stderr)
         return True
     return False
+
+
+def report_empty_visits(empty, out=sys.stderr):
+    """Prints every visit whose attempts all crashed (no ITER rows kept); returns the exit status."""
+    if not empty:
+        return 0
+    print(f"!!! {len(empty)} visit(s) produced no rows after {MAX_ATTEMPTS} crashed attempts:", file=out)
+    for cell_id, p in empty:
+        print(f"!!!   {cell_id} pass {p}", file=out)
+    return 1
 
 
 def require_smoke_for_overrides(args):
@@ -206,6 +218,7 @@ def main(argv=None):
             print(f"no smoke estimate for: {' '.join(unknown)}")
         return
     bench = bench_path(a.run_id, a.smoke)
+    empty = []
     caffeinate = subprocess.Popen(["caffeinate", "-dimsu"])
     try:
         for p, cell in visit_order(cells, max(c["visits"] for c in cells)):
@@ -215,10 +228,12 @@ def main(argv=None):
                                     "idle_gate_pass": ok, **({"gate": "skipped"} if a.no_gate else {"gate": "failed"} if ok is False else {}), **ctl})
             if ok is False:
                 sys.exit("idle gate never passed; stopping")
-            run_visit(cell, a.run_id, p, ctl, bench, smoke=a.smoke, gap=a.gap, gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout)))
+            if not run_visit(cell, a.run_id, p, ctl, bench, smoke=a.smoke, gap=a.gap, gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout))):
+                empty.append((cell["id"], p))
             time.sleep(a.gap)
     finally:
         caffeinate.send_signal(signal.SIGTERM)
+    sys.exit(report_empty_visits(empty))
 
 
 if __name__ == "__main__":

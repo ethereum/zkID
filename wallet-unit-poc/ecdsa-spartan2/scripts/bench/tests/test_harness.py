@@ -144,7 +144,8 @@ class Retry(unittest.TestCase):
                 f.write(json.dumps({"kind": "ITER", "attempt_rc": rc}) + "\n")
             return self.R(rc, "bus error")
 
-        kept = run_matrix.run_visit(cell, "r", 0, ctl, bench, runner=runner)
+        self.sleeps = []
+        kept = run_matrix.run_visit(cell, "r", 0, ctl, bench, runner=runner, sleep=self.sleeps.append)
         return kept, sl.read_jsonl(bench) if os.path.exists(bench) else []
 
     def test_signal_kill_is_retried_and_rows_dropped(self):
@@ -153,10 +154,25 @@ class Retry(unittest.TestCase):
         self.assertEqual([r["kind"] for r in rows], ["CRASH", "CONTROL", "CRASH", "CONTROL", "ITER"])
         self.assertEqual(rows[-1]["attempt_rc"], 0)
 
-    def test_gives_up_after_three_crashes(self):
-        kept, rows = self.run_it([-10, -10, -10])
+    def test_gives_up_after_six_crashes(self):
+        self.assertEqual(run_matrix.MAX_ATTEMPTS, 6)
+        kept, rows = self.run_it([-10] * 6)
         self.assertFalse(kept)
-        self.assertEqual([r["attempt"] for r in rows if r["kind"] == "CRASH"], [1, 2, 3])
+        self.assertEqual([r["attempt"] for r in rows if r["kind"] == "CRASH"], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(self.sleeps, [run_matrix.CRASH_WAIT] * 5)
+
+    def test_a_slow_nonzero_exit_is_not_retried(self):
+        kept, rows = self.run_it([1])
+        self.assertTrue(kept)
+        self.assertEqual([r["kind"] for r in rows], ["ITER"])
+
+    def test_empty_visits_are_reported_and_fail_the_run(self):
+        import io
+        out = io.StringIO()
+        self.assertEqual(run_matrix.report_empty_visits([("A2-combined-4k", 2), ("W-ge_true", 0)], out), 1)
+        self.assertIn("A2-combined-4k pass 2", out.getvalue())
+        self.assertIn("W-ge_true pass 0", out.getvalue())
+        self.assertEqual(run_matrix.report_empty_visits([], io.StringIO()), 0)
 
     def test_plain_failure_keeps_rows(self):
         kept, rows = self.run_it([1])
@@ -290,7 +306,7 @@ class Smoke(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         bench = os.path.join(tmp, "b.jsonl")
         runner = lambda cmd, **kw: Retry.R(-10, "x")
-        run_matrix.run_visit(self.cell, "r", 0, self.ctl, bench, runner=runner, smoke=True)
+        run_matrix.run_visit(self.cell, "r", 0, self.ctl, bench, runner=runner, smoke=True, sleep=lambda s: None)
         self.assertTrue(all(r["smoke"] for r in sl.read_jsonl(bench)))
 
 
