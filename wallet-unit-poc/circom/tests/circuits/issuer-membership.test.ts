@@ -77,6 +77,16 @@ describe("IssuerMembership (SHA-256 LeanIMT)", () => {
     assert.notDeepStrictEqual(root, toLimbs(registry.root));
   });
 
+  it("gives a different root when the top sibling is dropped", async () => {
+    const inputs = inputsFor(issuers[0]!);
+    assert.strictEqual(inputs.depth, BigInt(MAX_DEPTH));
+    const siblings = inputs.siblings.map((s) => [...s]);
+    siblings[MAX_DEPTH - 1] = [0n, 0n];
+    const w = await circuit.calculateWitness({ ...inputs, depth: inputs.depth - 1n, siblings });
+    const { root } = await circuit.readWitnessSignals(w, ["root"]);
+    assert.notDeepStrictEqual(root, toLimbs(registry.root));
+  });
+
   it("rejects a zero key coordinate", async () => {
     await circuit.expectFail({ ...inputsFor(issuers[0]!), pubKeyX: 0 });
   });

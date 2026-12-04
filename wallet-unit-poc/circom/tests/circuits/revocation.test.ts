@@ -1,6 +1,6 @@
 import type { WitnessTester } from "circomkit";
 import assert from "assert";
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { circomkit } from "../common/index.ts";
 import { witnessValues } from "../common/witness-signals.ts";
 import { bindPredicateName } from "../common/claim-identity.ts";
@@ -16,6 +16,7 @@ import {
   toLimbs,
   type RevocationWitness,
 } from "../../src/revocation.ts";
+import { be32 } from "../../src/utils.ts";
 import { DEFAULT_TEST_ISSUER, type IssuerKeyPoint } from "../../src/issuer-hiding.ts";
 import { p256 } from "@noble/curves/nist.js";
 
@@ -52,6 +53,36 @@ function withLeafOf(w: RevocationWitness, registry: ReturnType<typeof createRevo
     depth: BigInt(proof.siblings.length),
     siblings,
   };
+}
+
+const digest = (...words: bigint[]) =>
+  BigInt("0x" + createHash("sha256").update(Buffer.concat(words.map((w) => Buffer.from(be32(w))))).digest("hex"));
+const leafHash = (value: bigint, next: bigint) => digest(value, next, 1n);
+const joinLimbs = ([hi, lo]: bigint[]) => (hi << 128n) | lo;
+
+async function circuitRoot(circuit: WitnessTester<any, ["root"]>, inputs: Record<string, any>) {
+  const w = await circuit.calculateWitness(inputs);
+  await circuit.expectConstraintPass(w);
+  return joinLimbs((await circuit.readWitnessSignals(w, ["root"])).root as bigint[]);
+}
+
+// Hashes `node` up through `siblings`, taking the side from the bits of `index`.
+function walkUp(node: bigint, index: number, siblings: bigint[]) {
+  return siblings.reduce((acc, sib, j) => ((index >> j) & 1 ? digest(sib, acc) : digest(acc, sib)), node);
+}
+
+// Digests of every tree level, level 0 being the leaf hashes. A lone last node moves up unchanged.
+function treeLevels(registry: ReturnType<typeof createRevocationRegistry>) {
+  const levels = [registry.leafSlots.map((l) => leafHash(l.value, l.nextValue))];
+  while (levels[levels.length - 1]!.length > 1) {
+    const below = levels[levels.length - 1]!;
+    levels.push(
+      Array.from({ length: Math.ceil(below.length / 2) }, (_, i) =>
+        i * 2 + 1 < below.length ? digest(below[i * 2]!, below[i * 2 + 1]!) : below[i * 2]!,
+      ),
+    );
+  }
+  return levels;
 }
 
 describe("RevocationCommitment", () => {
@@ -137,6 +168,47 @@ describe("RevocationCheck", () => {
     await circuit.expectFail(checkInputs(witness, ISSUER));
   });
 
+  it("does not accept an internal node as a low leaf", async () => {
+    // Two leaves, (0, v) and (v, 0), with v between their digests.
+    let value: bigint, v: bigint, l0: bigint, l1: bigint;
+    do {
+      value = generateRevocationValue();
+      v = computeRevocationCommitment(ISSUER, value);
+      [l0, l1] = [leafHash(0n, v), leafHash(v, 0n)];
+    } while (!(l0 < v && v < l1));
+    const registry = createRevocationRegistry([v]);
+    assert.strictEqual(registry.root, digest(l0, l1));
+
+    // Without the leaf tag, (l0, l1) would hash to the root.
+    const out = await circuitRoot(circuit, {
+      issuerKeyBits: issuerKeyBits(ISSUER),
+      value: toLimbs(value),
+      leafValue: toLimbs(l0),
+      leafNextValue: toLimbs(l1),
+      leafIndex: 0n,
+      depth: 0n,
+      siblings: Array.from({ length: MAX_DEPTH }, () => toLimbs(0n)),
+    });
+    assert.strictEqual(out, leafHash(l0, l1));
+    assert.notStrictEqual(out, registry.root);
+  });
+
+  it("rejects an index bit at or above the depth", async () => {
+    for (const n of [7, 2]) {
+      const registry = createRevocationRegistry(randomCommitments(n));
+      const witness = buildRevocationWitness(ISSUER, generateRevocationValue(), registry, MAX_DEPTH);
+      const depth = Number(witness.revocationDepth);
+      assert.ok(depth < MAX_DEPTH);
+
+      for (let bit = depth; bit < MAX_DEPTH; bit++) {
+        await circuit.expectFail({
+          ...checkInputs(witness),
+          leafIndex: witness.revocationLeafIndex | (1n << BigInt(bit)),
+        });
+      }
+    }
+  });
+
   it("rejects a low leaf that does not bracket the commitment", async () => {
     const revoked = randomCommitments(7);
     const registry = createRevocationRegistry(revoked);
@@ -155,6 +227,58 @@ describe("RevocationCheck", () => {
     const w = await circuit.calculateWitness(checkInputs(witness));
     const out = await circuit.readWitnessSignals(w, ["root"]);
     assert.notDeepStrictEqual(out.root, toLimbs(registry.root));
+  });
+});
+
+describe("RevocationCheck on a deep tree", () => {
+  const DEEP = 12;
+  let circuit: WitnessTester<any, ["root"]>;
+
+  before(async () => {
+    circuit = await circomkit.WitnessTester("RevocationCheck", {
+      file: "components/revocation",
+      template: "RevocationCheck",
+      params: [DEEP],
+      recompile: true,
+    });
+  });
+
+  it("does not accept an inner node's children as a low leaf", async () => {
+    const values = Array.from({ length: 1024 }, generateRevocationValue);
+    const commitments = values.map((x) => computeRevocationCommitment(ISSUER, x));
+    const registry = createRevocationRegistry(commitments);
+    const levels = treeLevels(registry);
+    const top = levels.length - 1;
+    assert.strictEqual(levels[top]![0], registry.root);
+
+    // Some node at level k >= 1 whose children bracket a revoked commitment.
+    let found: { k: number; i: number; v: number } | undefined;
+    for (let k = 1; k < top && !found; k++) {
+      for (let i = 0; i < levels[k]!.length && i * (1 << k) < 1024 && !found; i++) {
+        const [lc, rc] = [levels[k - 1]![2 * i]!, levels[k - 1]![2 * i + 1]!];
+        const v = commitments.findIndex((c) => lc < c && c < rc);
+        if (v >= 0) found = { k, i, v };
+      }
+    }
+    assert.ok(found, "no node brackets a revoked commitment");
+    const { k, i, v } = found;
+    const [lc, rc] = [levels[k - 1]![2 * i]!, levels[k - 1]![2 * i + 1]!];
+    assert.strictEqual(digest(lc, rc), levels[k]![i]);
+
+    const path = Array.from({ length: top - k }, (_, j) => levels[k + j]![(i >> j) ^ 1]!);
+    assert.strictEqual(walkUp(levels[k]![i]!, i, path), registry.root);
+
+    const out = await circuitRoot(circuit, {
+      issuerKeyBits: issuerKeyBits(ISSUER),
+      value: toLimbs(values[v]!),
+      leafValue: toLimbs(lc),
+      leafNextValue: toLimbs(rc),
+      leafIndex: BigInt(i),
+      depth: BigInt(top - k),
+      siblings: Array.from({ length: DEEP }, (_, j) => toLimbs(path[j] ?? 0n)),
+    });
+    assert.strictEqual(out, walkUp(leafHash(lc, rc), i, path));
+    assert.notStrictEqual(out, registry.root);
   });
 });
 
