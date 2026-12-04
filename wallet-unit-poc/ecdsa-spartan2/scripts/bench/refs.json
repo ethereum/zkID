@@ -66,7 +66,7 @@
     "combined": {
       "base_sha": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
       "bench_sha": "8a3487bc891793b95a05bf58212ebfcd46a1c0e0",
-      "circuit_commit": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "circuit_commit": "8a3487bc891793b95a05bf58212ebfcd46a1c0e0",
       "spartan2_rev": "0578977",
       "r1cs": [
         {
@@ -169,7 +169,7 @@
     "excl": {
       "base_sha": "4f95e2a740f57b62ca23477004b6f80e850f10fd",
       "bench_sha": "d50c1c3904c78b4cd7fc2d7dcebdea6081986466",
-      "circuit_commit": "d6211433d742952a9483ab18db4e6fc19ca9dd1e",
+      "circuit_commit": "d50c1c3904c78b4cd7fc2d7dcebdea6081986466",
       "spartan2_rev": "0578977",
       "stacked_on": "headline",
       "r1cs": [
@@ -233,9 +233,9 @@
     }
   },
   "commit_aliases": {
-    "68b7313": "3335787"
+    "68b7313": "df6b190"
   },
-  "commit_alias_note": "68b7313 is the commit the main-config shape rows were stamped with: an ancestor of v6.0.0 (df6b190) with no circom diff to it. Provenance names the measured GP bench commit 3335787 (bench/openacplus-v6/main on df6b190).",
+  "commit_alias_note": "68b7313 is the commit the main-config shape rows were stamped with: an ancestor of v6.0.0 (df6b190) with no circom diff to it, so the alias maps it to the circuit commit df6b190. The bench commit of each config is its own bench_sha field.",
   "source_run_ids": {
     "laptop/shape.jsonl": "shape-v6",
     "laptop/shape-sc.jsonl": "shape-sc-v6",
