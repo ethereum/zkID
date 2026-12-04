@@ -40,6 +40,8 @@ for c in main headline combined issuer revocation sc-gp47 sc-excl0 sc-reg47 sc-e
 done
 ```
 
+The `bench/openacplus-v6/*` branches are local and not on origin. `refs.json` lists the SHAs that were measured for each config (`bench_sha`, `base_sha`, `circuit_commit`) and the r1cs hashes; create each worktree at its `bench_sha` instead of the branch name if the branch is missing.
+
 The drivers look a config up as `$OPENACPLUS_WORKTREES/<config>`; scenario configs `gp47`, `excl0`, `reg47` and `excl` map to `sc-<config>`, and the `variant` cells are built from `combined`. They exit with a message if either variable is unset or the root sits inside a git work tree. Keep every worktree clean while measuring.
 
 Where each command runs:
@@ -109,6 +111,12 @@ python3 stage_all.py
 python3 stage_generic_all.py
 python3 stage_sc.py
 ```
+**Scenario cells (SC).** The `sc-*` trees need their own build before `stage_sc.py` can stage them; a cell whose tree, keys or inputs are missing is skipped with a `skipped <cell>: <reason>` line, so read its output.
+- `sc-reg47` and `sc-gp47` (Show (4,7)): `yarn compile:show` and the usual `cargo build --release --bins`.
+- `sc-excl` and `sc-excl0`: `yarn compile:show:excl` for the `show_excl` circuit, then `cargo build --release --features show-excl --bins`. `stage_sc.py` picks the newest `target/release/deps/openac_bench-*` that links `libwitnesscalc_show_excl.dylib`, so that feature build must exist. The tree's Show keys are then the `show_excl` keys: `cargo run --release --features show-excl --bin ecdsa-spartan2 -- show setup --size 2k --input <the cell's show.json>`.
+- Inputs live under `$OPENACPLUS_BENCH_ROOT/scenarios/inputs/<name>/show{,.jwt,.roots}.json` and come from each tree's `src/generate-inputs.ts`: `--claims def|inc|pid` and `--policy age|inc|br` pick the fixture and request, the registry arms add `--issuers`, `--revoked` and `--seed`, and the exclusion arms add `--exclusion-register <file> --exclusion-name personal_id`. Build the register file once on `sc-excl` with `npx tsx scripts/benchmarks/build-exclusion-witness.ts --out <file>`.
+- Clone cells (`SC-ctl-*`, `SC-*-pid`) copy a staged published cell, so stage `A1-main-2k` and `A1-headline-2k` first.
+
 `stage_all.py` takes the groups `chain` and `headline`, and `--only CELL [CELL ...]` to stage single cells; `--only` needs a group, for example `python3 stage_all.py chain --only A1-combined-2k`. `stage_generic_all.py` also takes `--only CELL ...`. A selected cell needs only its own worktree. `stage_sc.py` stages the `SC-*` scenario cells into `stage/sc` from the inputs under `$OPENACPLUS_BENCH_ROOT/scenarios/inputs`; run `shape_all.py --config gp47|excl0|reg47|excl` for the scenario shapes (written to `shape-sc.jsonl`). S-N cells are shape-only and are not staged.
 
 **2. Smoke run.** One short visit, written under `laptop/smoke/` and marked `smoke: true`. Check it before spending hours.
