@@ -23,10 +23,12 @@ import { Prover, WitnessCalculator, circuitInputsToJson, compilePredicateExpress
 import { buildJwtCircuitInputs } from "../src/inputs/jwt-input-builder.js";
 import { issuerPublicKeyToPoint } from "../src/inputs/issuer-key.js";
 import { JWT_PARAMS_BY_SIZE } from "../src/sizing.js";
+import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const ASSETS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "assets");
+const HAS_JWT_1K_WASM = existsSync(join(ASSETS_DIR, "jwt_1k.wasm"));
 
 const point = (k: bigint) => {
   const { x, y } = p256.Point.BASE.multiply(k).toAffine();
@@ -168,7 +170,7 @@ describe("buildRevocationWitness", () => {
 });
 
 describe("revocationValueIndex", () => {
-  it("is a byte offset the JWT circuit accepts, with non-ASCII before the claim", async () => {
+  const buildNonAsciiInputs = () => {
     const cred = generateDummyCredential({ size: "1k", issuer: "https://issuer.example/Müller-Straße" });
     const credential = Credential.parse(cred.jwt, cred.disclosures);
     const inputs = buildJwtCircuitInputs(
@@ -178,9 +180,18 @@ describe("revocationValueIndex", () => {
       credential.disclosureHashes,
       [],
     );
+    return { credential, inputs };
+  };
+
+  it("is a byte offset into the payload, with non-ASCII before the claim", () => {
+    const { credential, inputs } = buildNonAsciiInputs();
     const payload = Buffer.from(credential.b64Payload, "base64url");
 
     expect(payload.indexOf('"revocation_value":"')).toBe(inputs.revocationValueIndex);
+  });
+
+  it.skipIf(!HAS_JWT_1K_WASM)("is an offset the JWT circuit accepts", async () => {
+    const { inputs } = buildNonAsciiInputs();
 
     const calculator = new WitnessCalculator(ASSETS_DIR);
     await calculator.init();
