@@ -80,6 +80,17 @@ def clone_meta(base, cell_id, base_id, extra):
     return {**base, **extra, "cell": cell_id, "matrix_id": "SC", "clone_of": base_id}
 
 
+def registry_meta(meta, show_sha, roots):
+    """Population and registry-input hash of a clone's own roots file, replacing the base cell's."""
+    meta.pop("population", None)
+    meta.pop("input_sha256_registry", None)
+    pop = sl.population_from_roots(roots)
+    if pop:
+        meta["population"] = pop
+    meta["input_sha256_registry"] = show_sha
+    return meta
+
+
 def lib_dirs(eco, dylib=None):
     """Witnesscalc package dirs of every cargo build in the worktree, those holding `dylib` first."""
     found = []
@@ -169,6 +180,7 @@ def stage_clone(cell_id, spec):
         if roots:
             meta["roots_sha256"] = sl.sha256_file(roots)
             meta["roots_layout"] = spec["layout"]
+            registry_meta(meta, meta["input_sha256"]["show"], json.load(open(roots)))
         with open(meta_path, "w") as f:
             json.dump(meta, f, indent=1)
         stage.emit_expected(cell, SIZE)

@@ -645,6 +645,13 @@ class StageSC(unittest.TestCase):
         self.assertEqual((m["keys_sha256"], m["config"]), ({"k": "x"}, "main"))
         self.assertEqual(base["cell"], "A1-main-2k")
 
+    def test_clone_takes_population_and_registry_hash_from_its_own_roots(self):
+        base = {"population": {"issuers": 256, "revoked": 1046528}, "input_sha256_registry": "base"}
+        m = stage_sc.registry_meta(dict(base), "newsha", {"issuers": 256, "revoked": 99, "excluded": 7, "issuerRoot": "1"})
+        self.assertEqual(m["population"], {"issuers": 256, "revoked": 99, "excluded": 7})
+        self.assertEqual(m["input_sha256_registry"], "newsha")
+        self.assertNotIn("population", stage_sc.registry_meta(dict(base), "s", {"issuerRoot": "1"}))
+
     def test_missing_sources_lists_absent_files(self):
         d = tempfile.mkdtemp()
         self.assertEqual(len(stage_sc.missing_inputs(d, "reg47/inc", roots=True)), 3)
