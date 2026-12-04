@@ -3,7 +3,18 @@ import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { acceptPresentation, assertOnlyRegistryFieldsChanged, composeRow, presentStages, stalePair, type Stage } from "../../scripts/benchmarks/e2e-registry.ts";
+import { acceptPresentation, assertSmokeOutput, assertOnlyRegistryFieldsChanged, composeRow, presentStages, stalePair, type Stage } from "../../scripts/benchmarks/e2e-registry.ts";
+
+describe("e2e smoke output guard", () => {
+  const root = "/bench";
+  it("accepts paths under <root>/<dir>/smoke only", () => {
+    assertSmokeOutput("/bench/e2e/smoke/x.jsonl", root, "e2e");
+    assertSmokeOutput("/bench/registry/smoke/sub/y.jsonl", root, "registry");
+    for (const bad of ["/bench/e2e/x.jsonl", "/bench/e2e/smoke/../x.jsonl", "/bench/registry/smoke/z.jsonl", "/tmp/x.jsonl", "/bench/e2e/smoke"]) {
+      assert.throws(() => assertSmokeOutput(bad, root, "e2e"), /smoke output/, bad);
+    }
+  });
+});
 
 describe("e2e registry helpers", () => {
   it("accepts only a presentation whose roots equal the verifier's accepted roots", () => {
@@ -67,6 +78,30 @@ describe("e2e-registry with the stub prover", function () {
   const circom = path.resolve(__dirname, "..", "..");
   const files = (dir: string): string[] =>
     fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)) : [];
+
+  it("refuses an explicit --out outside the smoke directory for a stub run", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-root-"));
+    const base = path.join(root, "base.json");
+    fs.writeFileSync(base, JSON.stringify({
+      issuerKeyX: "11", issuerKeyY: "22", revocationValue: ["0", "12345"], revocationSiblings: Array(20).fill(["0", "0"]),
+    }));
+    try {
+      let stderr = "";
+      try {
+        execFileSync(path.join(circom, "node_modules", ".bin", "tsx"), [
+          "scripts/benchmarks/e2e-registry.ts", "--bench-bin", path.join(circom, "tests", "bench", "stub-bench-bin.sh"),
+          "--base", base, "--revoked", "50", "--k", "2", "--iters", "1", "--out", path.join(root, "e2e", "measured.jsonl"),
+        ], { cwd: circom, env: { ...process.env, OPENACPLUS_BENCH_ROOT: root }, stdio: "pipe" });
+        assert.fail("expected the run to be refused");
+      } catch (e) {
+        stderr = String((e as { stderr?: Buffer }).stderr ?? e);
+      }
+      assert.match(stderr, /smoke output .* must be under/);
+      assert.deepStrictEqual(files(root).map((f) => path.relative(root, f)), ["base.json"]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   it("writes only under the smoke directories, with the registry rows in registry/smoke", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-root-"));

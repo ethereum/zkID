@@ -101,6 +101,13 @@ export function assertOnlyRegistryFieldsChanged(staged: Record<string, unknown>,
   }
 }
 
+/** A smoke or stub run may only write under <root>/<dir>/smoke, so an explicit path cannot reach measured data or a git checkout. */
+export function assertSmokeOutput(file: string, root: string, dir: "e2e" | "registry"): void {
+  const allowed = path.resolve(root, dir, "smoke");
+  const rel = path.relative(allowed, path.resolve(file));
+  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) throw new Error(`smoke output ${file} must be under ${allowed}`);
+}
+
 const bigintReplacer = (_k: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 
 const limbsToBigInt = (limbs: string[]): bigint => (BigInt(limbs[0]) << 128n) | BigInt(limbs[1]);
@@ -120,6 +127,11 @@ async function main(): Promise<void> {
   // A stub prover never produces measured rows, so it writes under the smoke directories.
   const smoke = args.includes("--smoke") || benchBin.includes("stub");
   const out = flag("--out") ?? path.join(bench, smoke ? "e2e/smoke" : "e2e", e2eFileName(k, revoked));
+  const registryOut = flag("--registry-out") ?? path.join(bench, "registry", smoke ? "smoke" : "", "registry-e2e.jsonl");
+  if (smoke) {
+    assertSmokeOutput(out, bench, "e2e");
+    assertSmokeOutput(registryOut, bench, "registry");
+  }
   assertSingleSetting(out, k, revoked);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-"));
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -214,7 +226,6 @@ async function main(): Promise<void> {
     };
     rows.push(...stalePair(first, refreshStage, second, meta));
   }
-  const registryOut = flag("--registry-out") ?? path.join(bench, "registry", smoke ? "smoke" : "", "registry-e2e.jsonl");
   fs.mkdirSync(path.dirname(registryOut), { recursive: true });
   fs.appendFileSync(registryOut, registryRows.map((r) => JSON.stringify(r)).join("\n") + "\n");
   fs.appendFileSync(out, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");

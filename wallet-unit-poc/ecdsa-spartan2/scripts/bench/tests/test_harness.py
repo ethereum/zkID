@@ -652,6 +652,38 @@ class StageSC(unittest.TestCase):
         self.assertEqual(m["input_sha256_registry"], "newsha")
         self.assertNotIn("population", stage_sc.registry_meta(dict(base), "s", {"issuerRoot": "1"}))
 
+    def test_stage_clone_applies_the_registry_meta_of_its_own_roots(self):
+        import shutil
+        root = sl.bench_root()
+        base = sl.cell_dir("headline", "A1-headline-2k")
+        inp = os.path.join(root, "scenarios", "inputs", "headline-pid")
+        for d in (os.path.join(base, "docs"), inp):
+            os.makedirs(d, exist_ok=True)
+        for name in ("jwt_input.json", "show_input.json"):
+            open(os.path.join(base, "docs", name), "w").close()
+        json.dump({"cell": "A1-headline-2k", "population": {"issuers": 256, "revoked": 1046528}, "input_sha256_registry": "base"},
+                  open(os.path.join(base, "meta.json"), "w"))
+        json.dump({"issuerTreeDepth": "8", "revocationDepth": "20"}, open(os.path.join(inp, "show.json"), "w"))
+        json.dump({}, open(os.path.join(inp, "show.jwt.json"), "w"))
+        roots = {"issuers": 256, "revoked": 99, "issuerRoot": "5", "revocationRoot": "6"}
+        json.dump(roots, open(os.path.join(inp, "show.roots.json"), "w"))
+
+        def fake_emit(cell, size):
+            limbs = lambda r: [str(int(r) >> 128), str(int(r) & ((1 << 128) - 1))]
+            json.dump({"show_public": ["1", *limbs(5), *limbs(6)], "prepare_public": []}, open(os.path.join(cell, "docs", "expected.json"), "w"))
+
+        try:
+            with mock.patch.object(stage, "emit_expected", fake_emit):
+                cell = stage_sc.stage_clone("SC-headline-pid", stage_sc.CELLS["SC-headline-pid"])
+            meta = json.load(open(os.path.join(cell, "meta.json")))
+            self.assertEqual(meta["population"], {"issuers": 256, "revoked": 99})
+            self.assertEqual(meta["input_sha256_registry"], meta["input_sha256"]["show"])
+            self.assertNotEqual(meta["input_sha256_registry"], "base")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(sl.cell_dir("sc", "SC-headline-pid"), ignore_errors=True)
+            shutil.rmtree(inp, ignore_errors=True)
+
     def test_missing_sources_lists_absent_files(self):
         d = tempfile.mkdtemp()
         self.assertEqual(len(stage_sc.missing_inputs(d, "reg47/inc", roots=True)), 3)
