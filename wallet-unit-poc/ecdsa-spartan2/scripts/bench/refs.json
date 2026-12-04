@@ -12,7 +12,7 @@
     "main": {
       "base_sha": "df6b190aaa23d204017aba84a433fc1f8986802b",
       "bench_sha": "333578704940f2aede8e1e03602fa115f048e0ab",
-      "circuit_commit": "df6b190aaa23d204017aba84a433fc1f8986802b",
+      "circuit_commit": "68b73132b35c05e3ae721c0cf36ca2c24d536af5",
       "spartan2_rev": "0578977",
       "r1cs": [
         {
@@ -232,10 +232,6 @@
       ]
     }
   },
-  "commit_aliases": {
-    "68b7313": "df6b190"
-  },
-  "commit_alias_note": "68b7313 is the commit the main-config shape rows were stamped with: an ancestor of v6.0.0 (df6b190) with no circom diff to it, so the alias maps it to the circuit commit df6b190. The bench commit of each config is its own bench_sha field.",
   "source_run_ids": {
     "laptop/shape.jsonl": "shape-v6",
     "laptop/shape-sc.jsonl": "shape-sc-v6",
