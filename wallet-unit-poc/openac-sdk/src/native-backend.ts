@@ -215,7 +215,8 @@ export class NativeBackend {
   }
 
   async loadArtifact(filename: string): Promise<Uint8Array> {
-    const path = join(this.workDir, "keys", filename);
+    // The CLI writes size-prefixed files; this backend never passes --size, so it is 1k.
+    const path = join(this.workDir, "keys", `1k_${filename}`);
     return new Uint8Array(await readFile(path));
   }
 
@@ -273,8 +274,8 @@ export class NativeBackend {
 
   get keysExist(): boolean {
     return (
-      existsSync(join(this.workDir, "keys", "prepare_proving.key")) &&
-      existsSync(join(this.workDir, "keys", "show_proving.key"))
+      existsSync(join(this.workDir, "keys", "1k_prepare_proving.key")) &&
+      existsSync(join(this.workDir, "keys", "1k_show_proving.key"))
     );
   }
 

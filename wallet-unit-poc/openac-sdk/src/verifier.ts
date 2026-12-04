@@ -2,7 +2,7 @@ import { WasmBridge } from "./wasm-bridge.js";
 import { deserializeProofBundle } from "./prover.js";
 import { buildShowStatementPublicValues } from "./inputs/show-statement.js";
 import { extractClaimNormalizationFromPreparePublicValues } from "./inputs/prepare-public-io.js";
-import { checkNormalizationSupports } from "./predicates.js";
+import { checkNormalizationSupports, checkPredicateFormats } from "./predicates.js";
 import { fromLimbs } from "./issuer-hiding.js";
 import { DEFAULT_SHOW_PARAMS } from "./types.js";
 import type {
@@ -150,6 +150,15 @@ export class Verifier {
         `Invalid expected statement: ${e instanceof Error ? e.message : String(e)}`,
         startTime,
       );
+    }
+
+    // Fail closed on an expectation the compiler would not have produced.
+    const formatError = checkPredicateFormats(
+      expected.predicates,
+      expected.claimNormalization,
+    );
+    if (formatError) {
+      return Verifier.failure(`Invalid expected statement: ${formatError}`, startTime);
     }
 
     const result = await runVerify();

@@ -20,37 +20,37 @@ export type { VcSize } from "./sizing.js";
 // Regenerate with: shasum -a 256 ecdsa-spartan2/keys/*_{proving,verifying}.key
 const KEY_SHA256: Record<string, string> = {
   "1k_prepare_proving.key":
-    "095f9c253274a831eb5d8225b6d7b855ab8471621968e773c041c83f32c46e8a",
+    "b225dc96464f94b836130dca9a68f3befa658fcd07b7a9ece4693ac7dd2c015d",
   "1k_prepare_verifying.key":
-    "f1fcc1d5036ef6ca9efb538b3510a5a492518018beb217c50ee2c014d7351add",
+    "1bae782997da1d6333bbcce5448aa88907a5779739b94c060c0c8de6a0f9c125",
   "1k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "1k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "2k_prepare_proving.key":
-    "853657d2e701215a65c5d97ab3cf5640e9aa8379ac6d106b7c82dc9b9d078e79",
+    "5c812c01686f495cfd6eb350471b94546039d4095105341e8c9663ee346d236a",
   "2k_prepare_verifying.key":
-    "9b45cc7462a236b1056d21c19e1e4dfc2cf52fd20538d43fbe072d9ed106e9d6",
+    "a3d7c020d2a33d48f5ea2dc1ad0b4612460995d4f03b997857b7fa9e52b33a45",
   "2k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "2k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "4k_prepare_proving.key":
-    "cd7aa960798ec7da3ee7e6e7dd582939a35a17128aa5c836325ea85c143e6ab7",
+    "f35cd213039ca6f4521724d6ff0e1344f7cf6b39fe8b67f56c78febfcd134b3c",
   "4k_prepare_verifying.key":
-    "530affa94322388b39e88151acf2a6919fdd267356f6da48ed920f23cd30641c",
+    "8ee6da868b91be3886a0883ebd45168ab800e2ac914217b16531171e83726add",
   "4k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "4k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
   "8k_prepare_proving.key":
-    "21f69742f1e890f1ecde58e244d2afec4806d2e6aa2f42d76fa0c8a5738dd7d6",
+    "fe380e6260d106726afd37a97c402ae628db67857d3a6289110df38686b1f4d9",
   "8k_prepare_verifying.key":
-    "af9a706b66e726d66cc88032f040ae133df8031437d3bda4077056fdca22a1a5",
+    "f7329df285316279c104d6fadefb27172f4966352eed75826a9351b555b91fd8",
   "8k_show_proving.key":
-    "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
+    "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96",
   "8k_show_verifying.key":
-    "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+    "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac",
 };
 
 async function verifyKeyDigest(
@@ -99,8 +99,16 @@ interface WasmVerifyResult {
   error: string | null;
 }
 
+/**
+ * Contract version between this SDK and the WASM build. Bump together with
+ * `abi_version()` in wasm/src/lib.rs whenever the exported surface or the
+ * verification semantics change.
+ */
+export const ABI_VERSION = 1;
+
 interface OpenACWasmModule {
   init(): void;
+  abi_version?: () => number;
   precompute_from_witness(
     pk: Uint8Array,
     witnessWtns: Uint8Array,
@@ -156,18 +164,50 @@ export interface VerificationResult {
   error?: string;
 }
 
+// Module objects whose instance has trapped. wasm-bindgen glue keeps one
+// instance per JS realm and hands the same module object to every importer, so
+// poisoning is keyed by module, not by bridge: a new WasmBridge over the same
+// module would otherwise reuse the trapped instance and its memory.
+const trappedModules = new WeakSet<object>();
+
+function poisonedError(cause?: unknown): WasmError {
+  return new WasmError(
+    "WASM_POISONED",
+    "WASM module trapped earlier and its memory cannot be trusted or reclaimed. Creating another WasmBridge does not help, since the module instance is shared per JS realm; run in a fresh Worker, JS realm or process.",
+    cause,
+  );
+}
+
 export class WasmBridge {
   private wasm: OpenACWasmModule | null = null;
   private initialized = false;
-
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   initWithModule(module: any): void {
     if (this.initialized) return;
-    this.wasm = module as OpenACWasmModule;
+    const wasm = module as OpenACWasmModule;
+    if (trappedModules.has(wasm)) throw poisonedError();
+    WasmBridge.assertAbi(wasm);
+    this.wasm = wasm;
     if (this.wasm?.init) {
       this.wasm.init();
     }
     this.initialized = true;
+  }
+
+  private static assertAbi(wasm: OpenACWasmModule): void {
+    if (typeof wasm?.abi_version !== "function") {
+      throw new WasmError(
+        "WASM_ABI_MISMATCH",
+        `WASM module does not export abi_version(); it is a stale build. Rebuild it (npm run build:wasm). SDK expects ABI version ${ABI_VERSION}.`,
+      );
+    }
+    const actual = wasm.abi_version();
+    if (actual !== ABI_VERSION) {
+      throw new WasmError(
+        "WASM_ABI_MISMATCH",
+        `WASM ABI version ${actual} does not match the SDK's ${ABI_VERSION}. Rebuild the WASM module or update the SDK.`,
+      );
+    }
   }
 
   async init(wasmPath?: string): Promise<void> {
@@ -204,6 +244,11 @@ export class WasmBridge {
       }
     }
 
+    if (this.wasm && trappedModules.has(this.wasm)) {
+      this.wasm = null;
+      throw poisonedError();
+    }
+    WasmBridge.assertAbi(this.wasm as OpenACWasmModule);
     if (this.wasm?.init) {
       this.wasm.init();
     }
@@ -216,6 +261,7 @@ export class WasmBridge {
   }
 
   private getWasm(): OpenACWasmModule {
+    if (this.wasm && trappedModules.has(this.wasm)) throw poisonedError();
     if (!this.wasm || !this.initialized) {
       throw new WasmError(
         "WASM_NOT_INITIALIZED",
@@ -223,6 +269,21 @@ export class WasmBridge {
       );
     }
     return this.wasm;
+  }
+
+  // Runs a WASM call and poisons the bridge if it traps. Only
+  // WebAssembly.RuntimeError counts (matched by name: the tsconfig has no
+  // WebAssembly types): an ordinary thrown Error is a wasm-bindgen-reported
+  // failure that returned cleanly.
+  private guard<T>(call: () => T): T {
+    try {
+      return call();
+    } catch (e) {
+      if (e instanceof Error && e.name === "RuntimeError") {
+        if (this.wasm) trappedModules.add(this.wasm);
+      }
+      throw e;
+    }
   }
 
   async loadKeys(baseUrl: string, vcSize: VcSize): Promise<SetupKeys> {
@@ -266,7 +327,9 @@ export class WasmBridge {
     vcSize: VcSize,
   ): Promise<PrecomputeState> {
     const wasm = this.getWasm();
-    const result = wasm.precompute_from_witness(preparePk, witnessWtns, vcSize);
+    const result = this.guard(() =>
+      wasm.precompute_from_witness(preparePk, witnessWtns, vcSize),
+    );
     return {
       proof: new Uint8Array(result.proof),
       instance: new Uint8Array(result.instance),
@@ -279,7 +342,9 @@ export class WasmBridge {
     witnessWtns: Uint8Array,
   ): Promise<PrecomputeState> {
     const wasm = this.getWasm();
-    const result = wasm.precompute_show_from_witness(showPk, witnessWtns);
+    const result = this.guard(() =>
+      wasm.precompute_show_from_witness(showPk, witnessWtns),
+    );
     return {
       proof: new Uint8Array(result.proof),
       instance: new Uint8Array(result.instance),
@@ -296,13 +361,15 @@ export class WasmBridge {
     showWitness: Uint8Array,
   ): Promise<PresentationProof> {
     const wasm = this.getWasm();
-    const result = wasm.present(
-      preparePk,
-      prepareInstance,
-      prepareWitness,
-      showPk,
-      showInstance,
-      showWitness,
+    const result = this.guard(() =>
+      wasm.present(
+        preparePk,
+        prepareInstance,
+        prepareWitness,
+        showPk,
+        showInstance,
+        showWitness,
+      ),
     );
     return {
       prepareProof: new Uint8Array(result.prepare_proof),
@@ -322,13 +389,15 @@ export class WasmBridge {
   ): Promise<VerificationResult> {
     const wasm = this.getWasm();
     try {
-      const result = wasm.verify(
-        prepareProof,
-        prepareVk,
-        prepareInstance,
-        showProof,
-        showVk,
-        showInstance,
+      const result = this.guard(() =>
+        wasm.verify(
+          prepareProof,
+          prepareVk,
+          prepareInstance,
+          showProof,
+          showVk,
+          showInstance,
+        ),
       );
       return {
         valid: result.valid,
