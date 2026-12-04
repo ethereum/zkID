@@ -67,12 +67,30 @@ export const CLAIM_IDENTITY_WITNESS_START: Record<VcSize, number> = {
   "8k": 14719,
 };
 
-export function selectVcSizeForSigningInput(byteLength: number): VcSize {
+/**
+ * Longest signing input that fits `maxMessageLength` after SHA-256 padding,
+ * which adds at least 9 bytes.
+ */
+export function maxSigningInputLength(params: JwtCircuitParams): number {
+  return params.maxMessageLength - 9;
+}
+
+export function selectVcSizeForSigningInput(
+  signingInputByteLength: number,
+  b64PayloadLength: number,
+): VcSize {
   for (const size of VC_SIZES) {
-    if (byteLength <= JWT_PARAMS_BY_SIZE[size].maxMessageLength) return size;
+    const params = JWT_PARAMS_BY_SIZE[size];
+    if (
+      signingInputByteLength <= maxSigningInputLength(params) &&
+      b64PayloadLength <= params.maxB64PayloadLength
+    ) {
+      return size;
+    }
   }
+  const largest = JWT_PARAMS_BY_SIZE["8k"];
   throw new InputError(
     "PARAMS_EXCEEDED",
-    `Signing input ${byteLength}B exceeds largest circuit (8k = 8192B). Use a smaller credential.`,
+    `Signing input ${signingInputByteLength}B with payload ${b64PayloadLength} chars exceeds largest circuit (8k = ${maxSigningInputLength(largest)}B signing input, ${largest.maxB64PayloadLength} payload chars). Use a smaller credential.`,
   );
 }

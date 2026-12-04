@@ -1,3 +1,4 @@
+import assert from "assert";
 import type { WitnessTester } from "circomkit";
 import { circomkit } from "../common/index.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
@@ -23,6 +24,16 @@ describe("JWT Verifier", () => {
 
       const witness = await circuit.calculateWitness(mockData.circuitInputs);
       await circuit.expectConstraintPass(witness);
+    });
+
+    it("should verify a signing input padded to the full 2048 bytes", async () => {
+      const mock = await generateMockData({
+        circuitParams: [2048, 2000, 4, 50, 128],
+        extraPayload: { _padding: "A".repeat(589) },
+      });
+      assert.strictEqual(mock.circuitInputs.messageLength, 2048);
+
+      await circuit.expectConstraintPass(await circuit.calculateWitness(mock.circuitInputs));
     });
   });
 

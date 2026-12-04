@@ -454,7 +454,7 @@ describe("Claim normalization binding: verifier enforcement", () => {
       isValidIssuerRoot: acceptIssuerRoots([ISSUER_ROOT]),
       isValidRevocationRoot: acceptRevocationRoots([REVOCATION_ROOT]),
     };
-    expect(narrow.decodeFlags).toEqual([1, 0]);
+    expect(narrow.decodeFlags).toEqual([1]);
 
     // The proof decoded both slots; the policy reads only the first.
     const verifier = new Verifier(

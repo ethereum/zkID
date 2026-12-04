@@ -13,6 +13,7 @@ import {
 } from "../utils.js";
 import { InputError } from "../errors.js";
 import { Credential } from "../credential.js";
+import { maxSigningInputLength } from "../sizing.js";
 import { issuerPublicKeyToPoint } from "./issuer-key.js";
 import {
   assertUnambiguousPayload,
@@ -28,6 +29,13 @@ import type {
 const Fq = Field(
   BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"),
 );
+
+function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    if (needle.every((byte, j) => haystack[i + j] === byte)) return i;
+  }
+  return -1;
+}
 
 export function buildJwtCircuitInputs(
   credential: Credential,
@@ -48,10 +56,10 @@ export function buildJwtCircuitInputs(
 
   const signingInput = `${b64Header}.${b64Payload}`;
 
-  if (signingInput.length > params.maxMessageLength) {
+  if (signingInput.length > maxSigningInputLength(params)) {
     throw new InputError(
       "PARAMS_EXCEEDED",
-      `Message length (${signingInput.length}) exceeds maxMessageLength (${params.maxMessageLength})`,
+      `Message length (${signingInput.length}) exceeds the signing input limit (${maxSigningInputLength(params)}) for maxMessageLength ${params.maxMessageLength}`,
     );
   }
 
@@ -91,12 +99,16 @@ export function buildJwtCircuitInputs(
   );
 
   // payload matching
-  const decodedPayload = utf8Decode(base64Decode(b64Payload));
+  const payloadBytes = base64Decode(b64Payload);
 
   // The circuit matches these patterns anywhere in the payload, so it can only
   // extract the intended values when each pattern has a single possible
   // position. Reject the payload otherwise.
-  assertUnambiguousPayload(credential, decodedPayload, additionalMatches);
+  assertUnambiguousPayload(
+    credential,
+    utf8Decode(payloadBytes),
+    additionalMatches,
+  );
 
   // first two patterns are always "x":" and "y":" for device key extraction
   const patterns = [...DEVICE_KEY_ANCHORS, ...additionalMatches];
@@ -113,14 +125,15 @@ export function buildJwtCircuitInputs(
   const matchIndex: number[] = [];
 
   for (const pattern of patterns) {
-    if (pattern.length > params.maxSubstringLength) {
+    const patternBytes = utf8Encode(pattern);
+    if (patternBytes.length > params.maxSubstringLength) {
       throw new InputError(
         "PARAMS_EXCEEDED",
         `Pattern "${pattern}" length exceeds maxSubstringLength (${params.maxSubstringLength})`,
       );
     }
 
-    const index = decodedPayload.indexOf(pattern);
+    const index = indexOfBytes(payloadBytes, patternBytes);
     if (index === -1) {
       throw new InputError(
         "CLAIM_NOT_FOUND",
@@ -131,8 +144,8 @@ export function buildJwtCircuitInputs(
     matchSubstring.push(
       stringToPaddedBigIntArray(pattern, params.maxSubstringLength),
     );
-    matchLength.push(pattern.length);
-    matchIndex.push(byteOffset(decodedPayload, index));
+    matchLength.push(patternBytes.length);
+    matchIndex.push(index);
   }
 
   // pad remaining match slots
@@ -182,14 +195,9 @@ export function buildJwtCircuitInputs(
     claimLengths,
     decodeFlags: decodeFlagsOut,
     claimFormats: claimFormatsOut,
-    revocationValueIndex: byteOffset(
-      decodedPayload,
-      decodedPayload.indexOf(REVOCATION_VALUE_ANCHOR),
+    revocationValueIndex: indexOfBytes(
+      payloadBytes,
+      utf8Encode(REVOCATION_VALUE_ANCHOR),
     ),
   };
-}
-
-// The circuit indexes payload bytes; String.indexOf counts UTF-16 code units.
-function byteOffset(text: string, index: number): number {
-  return utf8Encode(text.slice(0, index)).length;
 }

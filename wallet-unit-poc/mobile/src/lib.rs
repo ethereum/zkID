@@ -1,5 +1,5 @@
 use ecdsa_spartan2::{
-    load_instance, load_proof, load_shared_blinds, load_witness,
+    load_instance, load_proof, load_shared_blinds, load_verifying_key, load_witness,
     paths::keys::{
         PREPARE_INSTANCE, PREPARE_PROOF, PREPARE_PROVING_KEY, PREPARE_VERIFYING_KEY,
         PREPARE_WITNESS, SHARED_BLINDS, SHOW_INSTANCE, SHOW_PROOF, SHOW_PROVING_KEY,
@@ -8,12 +8,13 @@ use ecdsa_spartan2::{
     prover::{
         generate_shared_blinds as gen_shared_blinds, prove_circuit, prove_circuit_with_pk, reblind,
         reblind_with_loaded_data, try_verify_circuit, verify_circuit_with_loaded_data,
-        verify_linked_paths,
+        verify_linked,
     },
     save_keys,
     setup::{setup_circuit_keys, setup_circuit_keys_no_save},
-    CircuitSize, PathConfig, PrepareCircuit, ShowCircuit, E,
+    CircuitSize, PathConfig, PrepareCircuit, ShowCircuit, Scalar, E,
 };
+use ff::Field;
 use std::path::PathBuf;
 
 // Initializes the shared UniFFI scaffolding and defines the `MoproError` enum.
@@ -50,8 +51,16 @@ pub struct BenchmarkResults {
     pub reblind_jwt_ms: u64,
     pub prove_show_ms: u64,
     pub reblind_show_ms: u64,
+    /// Verifies with the in-memory keys from setup.
     pub verify_jwt_ms: u64,
+    /// Verifies with the in-memory keys from setup.
     pub verify_show_ms: u64,
+    // Verifying key load and first verify, from the key files saved earlier in the same run.
+    // The OS page cache is usually warm, so the load is not a cold read from storage.
+    pub jwt_vk_load_ms: u64,
+    pub show_vk_load_ms: u64,
+    pub verify_jwt_first_ms: u64,
+    pub verify_show_first_ms: u64,
     // Size metrics (bytes)
     pub jwt_proving_key_bytes: u64,
     pub jwt_verifying_key_bytes: u64,
@@ -381,8 +390,12 @@ pub fn reblind_show(documents_path: String) -> Result<ProofResult, ZkProofError>
 // Verify Operations
 // ============================================================================
 
-/// Verify JWT circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the JWT (Prepare) proof alone.
+///
+/// A component-only check, not a presentation decision: it says nothing about
+/// the Show proof, the link between the two, the policy result, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn verify_jwt(documents_path: String) -> Result<bool, ZkProofError> {
     let config = make_config(&documents_path);
@@ -394,8 +407,12 @@ pub fn verify_jwt(documents_path: String) -> Result<bool, ZkProofError> {
     ))
 }
 
-/// Verify Show circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the Show proof alone.
+///
+/// A component-only check, not a presentation decision: it does not check the
+/// Prepare proof, the link between the two, that the policy result is 1, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn verify_show(documents_path: String) -> Result<bool, ZkProofError> {
     let config = make_config(&documents_path);
@@ -405,18 +422,33 @@ pub fn verify_show(documents_path: String) -> Result<bool, ZkProofError> {
     ))
 }
 
-/// Verify a full presentation: both proofs verify AND commit to the same shared
-/// witness (Item 12). This is the check a verifier must make — verifying the two
-/// proofs separately does not bind them to the same credential.
+/// Check that both proofs verify, they commit to the same shared witness, and
+/// the Show proof's `expressionResult` is 1.
+///
+/// This is NOT a presentation decision. It does not bind the verifier's nonce,
+/// policy, trusted issuer key or expected claim normalization, so a credential
+/// the attacker signed with their own key passes it, and a captured
+/// presentation replays. To accept a credential, use `flow_verify` (or
+/// `flow::verify` with an expected statement), which runs the statement checks.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn verify_presentation(documents_path: String) -> Result<bool, ZkProofError> {
     let config = make_config(&documents_path);
-    Ok(verify_linked_paths(
-        config.artifact_path(PREPARE_PROOF),
-        config.key_path(PREPARE_VERIFYING_KEY),
-        config.artifact_path(SHOW_PROOF),
-        config.key_path(SHOW_VERIFYING_KEY),
-    ))
+    Ok(presentation_accepted(verify_presentation_files(&config)))
+}
+
+fn verify_presentation_files(config: &PathConfig) -> Option<(Vec<Scalar>, Vec<Scalar>)> {
+    let prepare_proof = load_proof(config.artifact_path(PREPARE_PROOF)).ok()?;
+    let prepare_vk = load_verifying_key(config.key_path(PREPARE_VERIFYING_KEY)).ok()?;
+    let show_proof = load_proof(config.artifact_path(SHOW_PROOF)).ok()?;
+    let show_vk = load_verifying_key(config.key_path(SHOW_VERIFYING_KEY)).ok()?;
+    verify_linked(&prepare_proof, &prepare_vk, &show_proof, &show_vk)
+}
+
+/// `linked` is the output of a successful linked verification, `None` if
+/// either proof failed or the two are not linked. Show public value 0 is
+/// `expressionResult`.
+fn presentation_accepted(linked: Option<(Vec<Scalar>, Vec<Scalar>)>) -> bool {
+    linked.is_some_and(|(_, show)| show.first() == Some(&Scalar::ONE))
 }
 
 // ============================================================================
@@ -535,7 +567,7 @@ pub fn flow_unload() {
 // ============================================================================
 
 /// Run complete benchmark pipeline for both JWT and Show circuits
-/// Executes all 9 steps: setup, prove, reblind, and verify for both circuits
+/// Executes every step: setup, prove, reblind, and verify for both circuits
 /// Returns comprehensive timing and size metrics
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn run_complete_benchmark(
@@ -695,6 +727,34 @@ pub fn run_complete_benchmark(
     verify_circuit_with_loaded_data(&show_proof, &show_vk);
     let verify_show_ms = start.elapsed().as_millis() as u64;
 
+    // Step 10: Verifying key load and first verify, from the saved files
+    // The in-memory keys are dropped first so only one copy is resident.
+    drop(jwt_pk);
+    drop(jwt_vk);
+    let start = std::time::Instant::now();
+    let jwt_vk = load_verifying_key(config.key_path(PREPARE_VERIFYING_KEY)).map_err(|e| {
+        ZkProofError::FileNotFound {
+            message: format!("Failed to load jwt verifying key: {}", e),
+        }
+    })?;
+    let jwt_vk_load_ms = start.elapsed().as_millis() as u64;
+    let start = std::time::Instant::now();
+    verify_circuit_with_loaded_data(&jwt_proof, &jwt_vk);
+    let verify_jwt_first_ms = start.elapsed().as_millis() as u64;
+
+    drop(show_pk);
+    drop(show_vk);
+    let start = std::time::Instant::now();
+    let show_vk = load_verifying_key(config.key_path(SHOW_VERIFYING_KEY)).map_err(|e| {
+        ZkProofError::FileNotFound {
+            message: format!("Failed to load show verifying key: {}", e),
+        }
+    })?;
+    let show_vk_load_ms = start.elapsed().as_millis() as u64;
+    let start = std::time::Instant::now();
+    verify_circuit_with_loaded_data(&show_proof, &show_vk);
+    let verify_show_first_ms = start.elapsed().as_millis() as u64;
+
     // Measure file sizes
     let jwt_proving_key_bytes = get_proof_size(&config.key_path(PREPARE_PROVING_KEY))?;
     let jwt_verifying_key_bytes = get_proof_size(&config.key_path(PREPARE_VERIFYING_KEY))?;
@@ -715,6 +775,10 @@ pub fn run_complete_benchmark(
         reblind_show_ms,
         verify_jwt_ms,
         verify_show_ms,
+        jwt_vk_load_ms,
+        show_vk_load_ms,
+        verify_jwt_first_ms,
+        verify_show_first_ms,
         jwt_proving_key_bytes,
         jwt_verifying_key_bytes,
         show_proving_key_bytes,
@@ -829,6 +893,53 @@ mod tests {
         let config = make_config("/docs");
         assert_eq!(config.circuit_size, CircuitSize::Kb2);
         assert!(config.is_mobile);
+    }
+
+    fn linked(expression_result: u64) -> Option<(Vec<Scalar>, Vec<Scalar>)> {
+        Some((vec![Scalar::ONE], vec![Scalar::from(expression_result)]))
+    }
+
+    #[test]
+    fn presentation_accepted_when_linked_and_policy_true() {
+        assert!(presentation_accepted(linked(1)));
+    }
+
+    #[test]
+    fn presentation_rejected_when_policy_false() {
+        assert!(!presentation_accepted(linked(0)));
+        assert!(!presentation_accepted(linked(2)));
+        assert!(!presentation_accepted(Some((vec![], vec![]))));
+    }
+
+    #[test]
+    fn presentation_rejected_when_not_linked() {
+        assert!(!presentation_accepted(None));
+    }
+
+    #[test]
+    fn verify_presentation_false_for_missing_or_corrupt_proofs() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let docs = dir.path().to_string_lossy().into_owned();
+        assert!(!verify_presentation(docs.clone()).unwrap());
+
+        let config = make_config(&docs);
+        for (name, kind) in [
+            (PREPARE_PROOF, "proof"),
+            (SHOW_PROOF, "proof"),
+            (PREPARE_VERIFYING_KEY, "key"),
+            (SHOW_VERIFYING_KEY, "key"),
+        ] {
+            let path = if kind == "proof" {
+                config.artifact_path(name)
+            } else {
+                config.key_path(name)
+            };
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"not a proof").unwrap();
+        }
+        assert!(!verify_presentation(docs.clone()).unwrap());
+        assert!(!verify_jwt(docs.clone()).unwrap());
+        assert!(!verify_show(docs).unwrap());
     }
 
     #[test]
@@ -978,14 +1089,14 @@ mod e2e_tests {
         );
     }
 
-    /// Complete benchmark pipeline — exercises all 9 operations with precise timing.
+    /// Complete benchmark pipeline — exercises every operation with precise timing.
     #[test]
     #[ignore = "Long-running e2e (~10 min); needs scripts/prepare-assets.sh first; run with: cargo test -- --ignored e2e_complete_benchmark"]
     fn e2e_complete_benchmark() {
         let temp = tempfile::tempdir().expect("create temp dir");
         let docs = setup_mobile_docs(temp.path());
 
-        let r = run_complete_benchmark(docs);
+        let r = run_complete_benchmark(docs.clone());
         assert!(r.is_ok(), "run_complete_benchmark failed: {:?}", r.err());
 
         let b = r.unwrap();
@@ -1000,6 +1111,34 @@ mod e2e_tests {
         assert!(b.reblind_show_ms > 0, "reblind_show_ms must be > 0");
         assert!(b.verify_jwt_ms > 0, "verify_jwt_ms must be > 0");
         assert!(b.verify_show_ms > 0, "verify_show_ms must be > 0");
+        assert!(b.verify_jwt_first_ms > 0, "verify_jwt_first_ms must be > 0");
+        assert!(
+            b.verify_show_first_ms > 0,
+            "verify_show_first_ms must be > 0"
+        );
+        for name in ["prepare_verifying.digest", "show_verifying.digest"] {
+            let len = fs::metadata(Path::new(&docs).join("keys").join(name))
+                .unwrap_or_else(|e| panic!("{} missing: {}", name, e))
+                .len();
+            assert_eq!(len, 32, "{} must be 32 bytes", name);
+        }
+        println!(
+            "setup_ms jwt={} show={}; blinds={}; prove_ms jwt={} show={}; reblind_ms jwt={} show={}; \
+             vk_load_ms jwt={} show={}; verify_first_ms jwt={} show={}; verify_ms jwt={} show={}",
+            b.jwt_setup_ms,
+            b.show_setup_ms,
+            b.generate_blinds_ms,
+            b.prove_jwt_ms,
+            b.prove_show_ms,
+            b.reblind_jwt_ms,
+            b.reblind_show_ms,
+            b.jwt_vk_load_ms,
+            b.show_vk_load_ms,
+            b.verify_jwt_first_ms,
+            b.verify_show_first_ms,
+            b.verify_jwt_ms,
+            b.verify_show_ms
+        );
 
         // All artifacts must be non-empty
         assert!(b.jwt_proof_bytes > 0, "jwt_proof_bytes must be > 0");

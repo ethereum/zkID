@@ -7,6 +7,7 @@ import { generateMdocCircuitParams, generateMdocInputs, parseMdocClaims, type Md
 import { generateShowInputs, signDeviceNonce } from "./show";
 import { generateIssuerMembershipInputs } from "./issuer-hiding";
 import { bufferToBigInt } from "./utils";
+import { bindPredicateName, hashClaimName } from "./claim-identity";
 
 // Mirrors circuits/main/mdoc.circom: MDOC(1792, 256, 4, 32, 64).
 const MDOC_PARAMS: [number, number, number, number, number] = [1792, 256, 4, 32, 64];
@@ -79,7 +80,8 @@ async function main(): Promise<void> {
     [],
     [],
     normalizedClaimValues,
-    undefined,
+    // Show's shared witness must carry the same name hashes as the mdoc circuit.
+    [await hashClaimName("birth_date"), await hashClaimName("resident_state")],
     // Issuer hiding: Show must see the same issuer key MDOC verified.
     generateIssuerMembershipInputs({
       x: bufferToBigInt(Buffer.from(cred.issuerPubRaw.slice(1, 33))),
@@ -94,6 +96,7 @@ async function main(): Promise<void> {
   showInputs.tokenTypes[0] = 0n;
   showInputs.tokenValues[0] = 0n;
   showInputs.exprLen = 1n;
+  await bindPredicateName(showInputs, 0, 0, "birth_date");
 
   const showDir = path.join(circomDir, "inputs", "show");
   fs.mkdirSync(showDir, { recursive: true });

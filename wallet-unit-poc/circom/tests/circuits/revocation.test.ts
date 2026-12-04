@@ -2,7 +2,7 @@ import type { WitnessTester } from "circomkit";
 import assert from "assert";
 import { randomBytes } from "crypto";
 import { circomkit } from "../common/index.ts";
-import { witnessIndices } from "../common/witness-signals.ts";
+import { witnessValues } from "../common/witness-signals.ts";
 import { bindPredicateName } from "../common/claim-identity.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { generateShowCircuitParams, generateShowInputs, signDeviceNonce } from "../../src/show.ts";
@@ -190,9 +190,8 @@ describe("Show with revocation", () => {
     // The Show .sym is too large for circomkit's output check, so read the root by index.
     const showWitness = await circuit.calculateWitness({ ...inputs, ...witness });
     await circuit.expectConstraintPass(showWitness);
-    const indices = await witnessIndices(circuit, ["main.revocationRoot[0]", "main.revocationRoot[1]"]);
     assert.deepStrictEqual(
-      indices.map((i) => showWitness[i]),
+      await witnessValues(circuit, showWitness, ["main.revocationRoot[0]", "main.revocationRoot[1]"]),
       toLimbs(registry.root),
     );
   });
@@ -246,9 +245,8 @@ describe("JWT revocation value extraction", () => {
     const witness = await circuit.calculateWitness(mockData.circuitInputs);
     await circuit.expectConstraintPass(witness);
 
-    const indices = await witnessIndices(circuit, ["main.RevocationValue[0]", "main.RevocationValue[1]"]);
     assert.deepStrictEqual(
-      indices.map((i) => witness[i]),
+      await witnessValues(circuit, witness, ["main.RevocationValue[0]", "main.RevocationValue[1]"]),
       toLimbs(mockData.revocationValue),
     );
   });
