@@ -570,10 +570,10 @@ describe("Full Pipeline via SDK (Prepare + Show with Shared Blinds)", () => {
     expect(showResult.output).toContain("Verification successful");
 
     // Step 8: Cross-circuit consistency: device key from JWT must match Show.
-    // KeyBindingX/Y follow the claim identities in jwt_1k; deviceKeyX/Y are w[157..158] in show.
+    // KeyBindingX/Y follow the claim identities in jwt_1k; deviceKeyX/Y are w[161..162] in show.
     const keyBinding = idStart + maxClaims;
-    expect(jwtWitness[keyBinding]).toBe(showWitness[157]); // KeyBindingX
-    expect(jwtWitness[keyBinding + 1]).toBe(showWitness[158]); // KeyBindingY
+    expect(jwtWitness[keyBinding]).toBe(showWitness[161]); // KeyBindingX
+    expect(jwtWitness[keyBinding + 1]).toBe(showWitness[162]); // KeyBindingY
 
     // Step 9: Expression evaluation result
     expect(typeof showWitness[1]).toBe("bigint"); // expressionResult
