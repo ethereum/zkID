@@ -60,15 +60,15 @@ const digest = (...words: bigint[]) =>
 const leafHash = (value: bigint, next: bigint) => digest(value, next, 1n);
 const joinLimbs = ([hi, lo]: bigint[]) => (hi << 128n) | lo;
 
-// The circuit's root, or null when the witness is rejected.
-async function rootOrReject(circuit: WitnessTester<any, ["root"]>, inputs: Record<string, any>) {
-  try {
-    const w = await circuit.calculateWitness(inputs);
-    await circuit.expectConstraintPass(w);
-    return (await circuit.readWitnessSignals(w, ["root"])).root as bigint[];
-  } catch {
-    return null;
-  }
+async function circuitRoot(circuit: WitnessTester<any, ["root"]>, inputs: Record<string, any>) {
+  const w = await circuit.calculateWitness(inputs);
+  await circuit.expectConstraintPass(w);
+  return joinLimbs((await circuit.readWitnessSignals(w, ["root"])).root as bigint[]);
+}
+
+// Hashes `node` up through `siblings`, taking the side from the bits of `index`.
+function walkUp(node: bigint, index: number, siblings: bigint[]) {
+  return siblings.reduce((acc, sib, j) => ((index >> j) & 1 ? digest(sib, acc) : digest(acc, sib)), node);
 }
 
 // Digests of every tree level, level 0 being the leaf hashes. A lone last node moves up unchanged.
@@ -180,7 +180,7 @@ describe("RevocationCheck", () => {
     assert.strictEqual(registry.root, digest(l0, l1));
 
     // Without the leaf tag, (l0, l1) would hash to the root.
-    const out = await rootOrReject(circuit, {
+    const out = await circuitRoot(circuit, {
       issuerKeyBits: issuerKeyBits(ISSUER),
       value: toLimbs(value),
       leafValue: toLimbs(l0),
@@ -189,21 +189,24 @@ describe("RevocationCheck", () => {
       depth: 0n,
       siblings: Array.from({ length: MAX_DEPTH }, () => toLimbs(0n)),
     });
-    if (out !== null) {
-      assert.strictEqual(joinLimbs(out), leafHash(l0, l1));
-      assert.notStrictEqual(joinLimbs(out), registry.root);
-    }
+    assert.strictEqual(out, leafHash(l0, l1));
+    assert.notStrictEqual(out, registry.root);
   });
 
   it("rejects an index bit at or above the depth", async () => {
-    const registry = createRevocationRegistry(randomCommitments(7));
-    const witness = buildRevocationWitness(ISSUER, generateRevocationValue(), registry, MAX_DEPTH);
-    assert.ok(witness.revocationDepth < BigInt(MAX_DEPTH));
+    for (const n of [7, 2]) {
+      const registry = createRevocationRegistry(randomCommitments(n));
+      const witness = buildRevocationWitness(ISSUER, generateRevocationValue(), registry, MAX_DEPTH);
+      const depth = Number(witness.revocationDepth);
+      assert.ok(depth < MAX_DEPTH);
 
-    await circuit.expectFail({
-      ...checkInputs(witness),
-      leafIndex: witness.revocationLeafIndex + (1n << witness.revocationDepth),
-    });
+      for (let bit = depth; bit < MAX_DEPTH; bit++) {
+        await circuit.expectFail({
+          ...checkInputs(witness),
+          leafIndex: witness.revocationLeafIndex | (1n << BigInt(bit)),
+        });
+      }
+    }
   });
 
   it("rejects a low leaf that does not bracket the commitment", async () => {
@@ -262,16 +265,20 @@ describe("RevocationCheck on a deep tree", () => {
     const [lc, rc] = [levels[k - 1]![2 * i]!, levels[k - 1]![2 * i + 1]!];
     assert.strictEqual(digest(lc, rc), levels[k]![i]);
 
-    const out = await rootOrReject(circuit, {
+    const path = Array.from({ length: top - k }, (_, j) => levels[k + j]![(i >> j) ^ 1]!);
+    assert.strictEqual(walkUp(levels[k]![i]!, i, path), registry.root);
+
+    const out = await circuitRoot(circuit, {
       issuerKeyBits: issuerKeyBits(ISSUER),
       value: toLimbs(values[v]!),
       leafValue: toLimbs(lc),
       leafNextValue: toLimbs(rc),
       leafIndex: BigInt(i),
       depth: BigInt(top - k),
-      siblings: Array.from({ length: DEEP }, (_, j) => toLimbs(k + j < top ? levels[k + j]![(i >> j) ^ 1]! : 0n)),
+      siblings: Array.from({ length: DEEP }, (_, j) => toLimbs(path[j] ?? 0n)),
     });
-    if (out !== null) assert.notStrictEqual(joinLimbs(out), registry.root);
+    assert.strictEqual(out, walkUp(leafHash(lc, rc), i, path));
+    assert.notStrictEqual(out, registry.root);
   });
 });
 
