@@ -695,13 +695,7 @@ impl MdocOutputLayout {
 
 /// Calculate MDOC circuit witness layout from `maxClaims`.
 ///
-/// Verified against `build/mdoc/mdoc.sym` (`MDOC(1792, 256, 4, 32, 64)`):
-///   witness[1]    = main.validUntilDate  (public output)
-///   witness[2]    = main.valueTypes[0]   (public input)
-///   witness[1802] = main.pubKeyX         (private, shared)
-///   witness[2966] = main.normalizedClaimValues[0] (private, shared)
-///   witness[2970] = main.claimIdentifierHashes[0]  (private, shared)
-///   witness[2974] = main.deviceKeyX      (private, shared)
+/// The private shared signals sit at the `MDOC_*_WITNESS_START` constants.
 pub fn calculate_mdoc_output_indices(max_claims: usize) -> MdocOutputLayout {
     let issuer_key_x_index = MDOC_ISSUER_KEY_WITNESS_START;
     let issuer_key_y_index = issuer_key_x_index + 1;
@@ -733,9 +727,7 @@ pub const MDOC_CLAIM_VALUES_WITNESS_START: usize = 2966;
 pub const MDOC_CLAIM_IDENTIFIER_HASHES_WITNESS_START: usize = 2970;
 
 /// Witness index of `main.deviceKeyX` in the compiled MDOC circuit; `deviceKeyY`
-/// follows it. Private since the unlinkability fix, so the index is no longer
-/// implied by the public prefix and must be re-derived from
-/// `build/mdoc/mdoc.sym` by `tests/witness_layout.rs`.
+/// follows it. Re-derived from `build/mdoc/mdoc.sym` by `tests/witness_layout.rs`.
 pub const MDOC_DEVICE_KEY_WITNESS_START: usize = 2974;
 
 /// Witness index of the private issuer `main.pubKeyX`; `pubKeyY` follows.

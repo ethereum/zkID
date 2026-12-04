@@ -22,8 +22,8 @@ template ES256(
 
     signal sha[256];
 
-    // Assert message length fits in ceil(log2(maxMessageLength))
-    component n2bMessageLength = Num2Bits(log2Ceil(maxMessageLength));
+    // Assert message length fits in ceil(log2(maxMessageLength + 1)) bits, so maxMessageLength itself is allowed
+    component n2bMessageLength = Num2Bits(log2Ceil(maxMessageLength + 1));
     n2bMessageLength.in <== messageLength;
 
     // Assert message data after messageLength are zeros

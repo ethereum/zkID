@@ -59,13 +59,19 @@ Another option is to derive a deterministic [Semaphore V4 identity](https://docs
 
 Regardless of the implementation, commitments must not reveal information that can identify a credential or holder.
 
+The secret `r` MUST be uniform random with at least 128 bits of entropy. It MUST NOT come from identifiers (document number, name, email, phone number) or other guessable data.
+
+`C = H(r)` hides `r` only if `r` is hard to guess. If it isn't, anyone who sees `C` (for example in the revocation tree) can hash guesses offline until one matches, and so link `C` to the holder.
+
+If `r` must be deterministic, use a hiding commitment instead, such as a Pedersen commitment `C = Commit(m; b)` with a fresh random `b`.
+
 ### Revocation Tree
 
 The protocol requires an authenticated data structure capable of supporting non-membership proofs.
 
 Possible options include:
 
-* [LeanIMT+](https://pse.dev/blog/lean-imt-plus-efficient-merkle-tree-for-membership-and-non-membership-proofs)
+* [LeanIMT+](./LeanIMTPlus-Membership-NonMembership-Proofs.md)
 * [Indexed Merkle Tree](https://eprint.iacr.org/2021/1263.pdf)
 * [Sparse Merkle Tree](https://docs.iden3.io/publications/pdfs/Merkle-Tree.pdf)
 * Other non-membership tree variants
@@ -98,7 +104,7 @@ This approach is similar to Semaphore's root history mechanism, where recently v
 
 ## Reference Implementation
 
-A reference implementation of this revocation mechanism is available in the [zkID repository](https://github.com/privacy-ethereum/zkID/tree/RSA-X.509-Cert).
+A reference implementation of this revocation mechanism is available in the [zkID repository](https://github.com/ethereum/zkID/tree/RSA-X.509-Cert).
 
 The implementation demonstrates the use of zero-knowledge non-membership proofs for credential revocation and can serve as a starting point for experimentation and integration into verifiable credential systems.
 
