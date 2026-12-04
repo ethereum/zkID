@@ -2,7 +2,7 @@
 """Run matrix cells: round-robin over cells, reversed on alternate passes, idle-gated, one CONTROL row per visit.
 
 A visit is one `openac_bench` process. A visit killed by a signal is retried up to 6 times with its rows dropped
-and a CRASH row written per attempt. A visit that keeps no rows is listed at the end and fails the run.
+and a CRASH row written per attempt. A visit that writes no ITER or DONE row is listed at the end and fails the run.
 """
 import argparse
 import glob
@@ -145,9 +145,17 @@ def build_cmd(cell, run_id, out, p, ctl, smoke=False, attempt=1, gate_failed=Fal
     return cmd, env, d
 
 
+def has_result_rows(text):
+    """True when the output holds an ITER or DONE row; a DEVICE row alone means the binary died before measuring."""
+    for line in text.splitlines():
+        if line.strip() and json.loads(line).get("kind") in ("ITER", "DONE"):
+            return True
+    return False
+
+
 def run_visit(cell, run_id, p, ctl, bench_path, runner=None, smoke=False, gap=0, gate=None,
               sleep=None, snapshot=None, cpu_limit=None):
-    """Returns True when the visit kept at least one row, whatever the exit code.
+    """Returns True when the visit wrote an ITER or DONE row, whatever the exit code.
 
     A crash retry waits max(gap, CRASH_WAIT), re-runs the gate and writes its own CONTROL row with cpu_limit and gap.
     """
@@ -182,16 +190,16 @@ def run_visit(cell, run_id, p, ctl, bench_path, runner=None, smoke=False, gap=0,
             dst.write(text)
         if r.returncode != 0:
             print(f"{cell['id']} pass {p}: exit {r.returncode}", file=sys.stderr)
-        return any(line.strip() for line in text.splitlines())
+        return has_result_rows(text)
     return False
 
 
 def report_empty_visits(empty, out=None):
-    """Prints every visit that kept no rows (crashed in all attempts, or exited without output); returns the exit status."""
+    """Prints every visit that kept no ITER or DONE row (crashed in all attempts, or died before measuring); returns the exit status."""
     if not empty:
         return 0
     out = out or sys.stderr
-    print(f"!!! {len(empty)} visit(s) produced no rows (crashed {MAX_ATTEMPTS} times or exited without output):", file=out)
+    print(f"!!! {len(empty)} visit(s) produced no ITER or DONE rows (crashed {MAX_ATTEMPTS} times or died before measuring):", file=out)
     for cell_id, p in empty:
         print(f"!!!   {cell_id} pass {p}", file=out)
     return 1

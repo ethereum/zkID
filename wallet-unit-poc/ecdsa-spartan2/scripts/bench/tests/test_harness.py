@@ -777,6 +777,11 @@ class MainWiring(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("c pass 0", err)
 
+    def test_device_row_alone_counts_as_empty(self):
+        code, rows, _, err = self.run_main([self.cell], [(2, [{"kind": "DEVICE"}])])
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
     def test_nonzero_exit_with_rows_is_kept(self):
         code, rows, _, err = self.run_main([self.cell], [(1, [self.iter_row])])
         self.assertIn(code, (0, None))
@@ -786,4 +791,4 @@ class MainWiring(unittest.TestCase):
         b = dict(self.cell, id="d")
         code, rows, _, err = self.run_main([self.cell, b], [(2, [])], gate_results=(True, False))
         self.assertIn("never passed", str(code))
-        self.assertIn("c pass 0", err)
+        self.assertIn("!!!   c pass 0", err)
