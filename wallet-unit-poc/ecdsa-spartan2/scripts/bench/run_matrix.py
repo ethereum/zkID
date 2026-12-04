@@ -80,6 +80,16 @@ def bench_path(run_id, smoke):
     return os.path.join(sl.laptop_root(), "smoke" if smoke else "runs", run_id, "bench.jsonl")
 
 
+def resolve_gap(run_id, cli_gap, overrides_path=None):
+    """An explicit --gap wins, then <bench root>/gap-overrides.json ({run id: seconds}), then 30 s."""
+    if cli_gap is not None:
+        return cli_gap
+    path = overrides_path or os.path.join(sl.bench_root(), "gap-overrides.json")
+    if os.path.exists(path):
+        return float(json.load(open(path)).get(run_id, 30))
+    return 30.0
+
+
 def smoke_estimates(smoke_dir=None):
     """cell id -> estimated seconds per iteration (warm prepare + present + verify totals) from the newest smoke rows."""
     smoke_dir = smoke_dir or os.path.join(sl.laptop_root(), "smoke")
@@ -191,7 +201,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("matrices", nargs="+", help="matrix JSON files")
     ap.add_argument("--run-id", required=True)
-    ap.add_argument("--gap", type=float, default=30, help="seconds between visits")
+    ap.add_argument("--gap", type=float, default=None, help="seconds between visits (default: gap-overrides.json, else 30)")
     ap.add_argument("--gate-timeout", type=float, default=900)
     ap.add_argument("--cpu-limit", type=float, default=100.0, help="idle gate cap on total CPU percent across processes")
     ap.add_argument("--only", nargs="*", help="cell ids to run")
@@ -202,6 +212,7 @@ def main(argv=None):
     ap.add_argument("--no-gate", action="store_true", help="skip the idle gate (smoke runs only)")
     a = ap.parse_args(argv)
     require_smoke_for_overrides(a)
+    a.gap = resolve_gap(a.run_id, a.gap)
     cells = []
     for m in a.matrices:
         cells.extend(json.load(open(m))["cells"])
@@ -226,7 +237,7 @@ def main(argv=None):
             ok = None if a.no_gate else idle_gate(a.gate_timeout, total_limit=a.cpu_limit)
             ctl = sl.control_snapshot()
             sl.append_jsonl(bench, {**({"smoke": True} if a.smoke else {}), "kind": "CONTROL", "cell": cell["id"], "pass": p, "attempt": 1,
-                                    "idle_gate_pass": ok, "cpu_limit": a.cpu_limit,
+                                    "idle_gate_pass": ok, "cpu_limit": a.cpu_limit, "gap": a.gap,
                                     **({"gate": "skipped"} if a.no_gate else {"gate": "failed"} if ok is False else {}), **ctl})
             if ok is False:
                 sys.exit("idle gate never passed; stopping")

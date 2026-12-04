@@ -110,6 +110,16 @@ class Gate(unittest.TestCase):
     def test_total_cpu(self):
         self.assertTrue(run_matrix.gate_failures([(60.0, "a"), (50.0, "b")]))
 
+    def test_resolve_gap(self):
+        import tempfile, json as _json, os as _os
+        with tempfile.TemporaryDirectory() as d:
+            p = _os.path.join(d, "gap-overrides.json")
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", None, p), 30.0)
+            _json.dump({"w2-v6": 10}, open(p, "w"))
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", None, p), 10.0)
+            self.assertEqual(run_matrix.resolve_gap("sc-v6", None, p), 30.0)
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", 45.0, p), 45.0)
+
     def test_cpu_limit_raises_total_cap_only(self):
         busy = [(60.0, "a"), (50.0, "b")]
         self.assertTrue(run_matrix.idle_gate(60, sleep=lambda s: None, snapshot=lambda: busy, thermal=lambda: 0, total_limit=300.0))
