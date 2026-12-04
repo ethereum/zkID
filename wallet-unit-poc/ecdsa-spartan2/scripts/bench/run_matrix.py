@@ -53,13 +53,13 @@ def ps_snapshot():
     return procs
 
 
-def idle_gate(timeout, sleep=time.sleep, snapshot=ps_snapshot, gap=5, thermal=sl.thermal_pressure):
+def idle_gate(timeout, sleep=time.sleep, snapshot=ps_snapshot, gap=5, thermal=sl.thermal_pressure, total_limit=100.0):
     """True once two checks `gap` seconds apart both pass (nominal thermal pressure included); False on timeout."""
     deadline = time.time() + timeout
     while True:
-        if not gate_failures(snapshot(), thermal=thermal()):
+        if not gate_failures(snapshot(), total_limit=total_limit, thermal=thermal()):
             sleep(gap)
-            if not gate_failures(snapshot(), thermal=thermal()):
+            if not gate_failures(snapshot(), total_limit=total_limit, thermal=thermal()):
                 return True
         if time.time() > deadline:
             return False
@@ -193,6 +193,7 @@ def main(argv=None):
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--gap", type=float, default=30, help="seconds between visits")
     ap.add_argument("--gate-timeout", type=float, default=900)
+    ap.add_argument("--cpu-limit", type=float, default=100.0, help="idle gate cap on total CPU percent across processes")
     ap.add_argument("--only", nargs="*", help="cell ids to run")
     ap.add_argument("--warm", type=int, help="override every cell's warm count (smoke runs)")
     ap.add_argument("--visits", type=int, help="override every cell's visit count (smoke runs)")
@@ -222,13 +223,15 @@ def main(argv=None):
     caffeinate = subprocess.Popen(["caffeinate", "-dimsu"])
     try:
         for p, cell in visit_order(cells, max(c["visits"] for c in cells)):
-            ok = None if a.no_gate else idle_gate(a.gate_timeout)
+            ok = None if a.no_gate else idle_gate(a.gate_timeout, total_limit=a.cpu_limit)
             ctl = sl.control_snapshot()
             sl.append_jsonl(bench, {**({"smoke": True} if a.smoke else {}), "kind": "CONTROL", "cell": cell["id"], "pass": p, "attempt": 1,
-                                    "idle_gate_pass": ok, **({"gate": "skipped"} if a.no_gate else {"gate": "failed"} if ok is False else {}), **ctl})
+                                    "idle_gate_pass": ok, "cpu_limit": a.cpu_limit,
+                                    **({"gate": "skipped"} if a.no_gate else {"gate": "failed"} if ok is False else {}), **ctl})
             if ok is False:
                 sys.exit("idle gate never passed; stopping")
-            if not run_visit(cell, a.run_id, p, ctl, bench, smoke=a.smoke, gap=a.gap, gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout))):
+            if not run_visit(cell, a.run_id, p, ctl, bench, smoke=a.smoke, gap=a.gap,
+                             gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout, total_limit=a.cpu_limit))):
                 empty.append((cell["id"], p))
             time.sleep(a.gap)
     finally:

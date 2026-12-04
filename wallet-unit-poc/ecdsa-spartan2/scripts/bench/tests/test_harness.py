@@ -110,6 +110,12 @@ class Gate(unittest.TestCase):
     def test_total_cpu(self):
         self.assertTrue(run_matrix.gate_failures([(60.0, "a"), (50.0, "b")]))
 
+    def test_cpu_limit_raises_total_cap_only(self):
+        busy = [(60.0, "a"), (50.0, "b")]
+        self.assertTrue(run_matrix.idle_gate(60, sleep=lambda s: None, snapshot=lambda: busy, thermal=lambda: 0, total_limit=300.0))
+        self.assertFalse(run_matrix.idle_gate(-1, sleep=lambda s: None, snapshot=lambda: busy, thermal=lambda: 0))
+        self.assertFalse(run_matrix.idle_gate(-1, sleep=lambda s: None, snapshot=lambda: [(0, "cargo")], thermal=lambda: 0, total_limit=300.0))
+
     def test_needs_two_passing_checks(self):
         snaps = iter([[(0, "a")], [(0, "cargo")], [(0, "a")], [(0, "a")]])
         self.assertTrue(run_matrix.idle_gate(60, sleep=lambda s: None, snapshot=lambda: next(snaps), thermal=lambda: 0))
