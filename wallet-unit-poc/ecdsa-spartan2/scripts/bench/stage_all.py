@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Stage every product cell of the matrices (A1, A2, S-P, S-B, X2 single-thread) with the current binaries.
+"""Stage every product cell of the matrices (A1, A2, S-P, S-B, W) with the current binaries.
 
-Inputs: each worktree's circom/inputs for v1..combined; the headline inputs and inputs.jsonl for the
+Inputs: each worktree's circom/inputs for main..combined; the headline inputs and inputs.jsonl for the
 headline cells (roots from the registry). Generic cells are staged separately with layout.py and stage.py generic.
 """
 import argparse
@@ -13,11 +13,11 @@ import sys
 import stagelib as sl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEPTHS = {"v1": (0, 0), "main": (0, 0), "issuer": (8, 0), "revocation": (0, 10), "combined": (8, 10), "headline": (8, 20)}
+DEPTHS = {"main": (0, 0), "issuer": (8, 0), "revocation": (0, 10), "combined": (8, 10), "headline": (8, 20)}
 
 
 # Chain inputs come from generate-inputs.ts: one issuer in the issuer registry, five revoked commitments.
-CHAIN_POPULATION = {"v1": None, "main": None, "issuer": {"issuers": 1, "revoked": 0}, "revocation": {"issuers": 0, "revoked": 5},
+CHAIN_POPULATION = {"main": None, "issuer": {"issuers": 1, "revoked": 0}, "revocation": {"issuers": 0, "revoked": 5},
                     "combined": {"issuers": 1, "revoked": 5}}
 
 
@@ -32,25 +32,12 @@ def chain_cells():
     for cfg in DEPTHS:
         if cfg == "headline":
             continue
-        for size in ("1k", "2k"):
-            yield cfg, f"A1-{cfg}-{size}", size, "A1"
-    for size in ("4k", "8k"):
-        yield "combined", f"A2-combined-{size}", size, "A2"
-
-
-def chain_cells_all():
-    yield from chain_cells()
-    for cfg in ("main", "v1"):
-        yield cfg, f"X2-{cfg}-1t", "2k", "X2"
-
-
-def cell_meta(cell):
-    """Single-thread cells name the default-thread cell they pair with."""
-    return ["--meta", json.dumps({"base_cell": f"A1-{cell.split('-')[1]}-2k"})] if cell.startswith("X2-") else []
+        yield cfg, f"A1-{cfg}-2k", "2k", "A1"
+    yield "combined", "A2-combined-4k", "4k", "A2"
 
 
 def stage_chain(only=None):
-    for cfg, cell, size, mid in chain_cells_all():
+    for cfg, cell, size, mid in chain_cells():
         if only and cell not in only:
             continue
         w = sl.require_worktree(cfg)
@@ -58,7 +45,7 @@ def stage_chain(only=None):
         di, dr = DEPTHS[cfg]
         run(["--worktree", w, "--config", cfg, "--cell", cell, "--size", size, "--matrix-id", mid, "--d-iss", str(di), "--d-rev", str(dr),
              "--jwt-input", f"{inp}/jwt/{size}/default.json", "--show-input", f"{inp}/show/{size}/default.json",
-             *(["--population", json.dumps(CHAIN_POPULATION[cfg])] if CHAIN_POPULATION[cfg] else []), *cell_meta(cell)])
+             *(["--population", json.dumps(CHAIN_POPULATION[cfg])] if CHAIN_POPULATION[cfg] else [])])
 
 
 def headline(cell, mid, size, jwt, show, roots, meta=None, only=None):
@@ -73,21 +60,23 @@ def stage_headline(only=None):
         return headline(*a, only=only, **k)
 
     v = os.path.join(sl.bench_root(), "variants")
-    own = os.path.join(sl.laptop_root(), "inputs/headline")
-    headline_("A1-headline-1k", "A1", "1k", f"{own}/show-1k.jwt.json", f"{own}/show-1k.json", f"{own}/show-1k.roots.json")
     jwt, show, roots = (f"{v}/headline/show-2k.jwt.json", f"{v}/headline/show-2k.json", f"{v}/headline/show-2k.roots.json")
     headline_("A1-headline-2k", "A1", "2k", jwt, show, roots)
     for b in (1, 8, 32, 128):
         headline_(f"S-B-{b}", "S-B", "2k", jwt, show, roots, {"batch": b})
-    headline_("X2-headline-1t", "X2", "2k", jwt, show, roots, {"base_cell": "A1-headline-2k"})
     rows = [json.loads(l) for l in open(os.path.join(v, "inputs.jsonl"))]
     for r in rows:
         if r["cell"] != "sn_show_n2":
             continue
         base = r["input_path"][:-len(".json")]
         pop = r["population"]["revoked"]
+        cells = []
         if r["workload"] == "w1":
-            headline_(f"S-P-r{pop}", "S-P", "2k", jwt, r["input_path"], base + ".roots.json",
+            cells += [(f"S-P-r{pop}", "S-P")] + ([("W-w1", "W")] if pop == 1046528 else [])
+        elif r["matrix_id"] == "W":
+            cells.append((f"W-{r['workload']}", "W"))
+        for cell, mid in cells:
+            headline_(cell, mid, "2k", jwt, r["input_path"], base + ".roots.json",
                       {"population": r["population"], "workload": r["workload"], "input_sha256_registry": r["input_sha256"]})
 
 

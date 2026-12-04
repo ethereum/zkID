@@ -3,7 +3,7 @@
 Every producer writes JSONL with one object per line:
 - the Mac (`openac_bench` plus its drivers)
 - the sweep scripts in `circom/scripts/benchmarks` (`SHAPE`, `INPUT`)
-- the registry bench (Node, PR #129)
+- the registry bench and the E2E workloads (Node)
 - the phones (issue-40 flow harness, not in this tree)
 
 The phone format is the source of truth. It is schema 2 as written by `bench/issue-40-arms`. The Mac copies it and adds the fields marked (mac).
@@ -37,18 +37,19 @@ The phone format is the source of truth. It is schema 2 as written by `bench/iss
 
 `CONTROL`, before each visit:
 - `power`, `low_power_mode`, `therm`, `load_avg_1m`, `idle_gate_pass`, `ts`
+- `attempt` (1 for the first try, higher for a crash retry), `cpu_limit` (the idle gate's total-CPU cap in percent) and `gap` (seconds between visits). The retry rows of a visit repeat `cpu_limit` and `gap`.
 
 ## Additional fields and steps
 
 Fields on `DEVICE`, also copied onto `SHAPE` rows:
 - `config`: adds `v1` (v1.0.0) and `variant` (generic-path sweep cell). The others stay `main`, `issuer`, `revocation`, `combined`.
-- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `X2` | `BR`.
+- `matrix_id`: `C0` | `A1` | `A2` | `S-N` | `S-D` | `S-P` | `S-MT` | `S-B` | `X2` | `W` | `SC` | `BR`.
 - `path`: `product` (the `flow.rs` calls on a ref) | `generic` (r1cs + wtns + layout file).
 - `show_params`: the full Show template params as built, for example `[2,2,8,64,8,20]`. `null` for v1.0.0, whose Show is `Show(128)`.
 - `jwt_params`: the JWT template params, for example `[2048,2000,4,50,128]`.
 - `n_claims`, `m_pred`, `t_tok`, `beta`: unpacked from `show_params`.
 - `population`: `{ "issuers": int, "revoked": int }`, the actual registry sizes behind the input.
-- `workload`: `w1` | `w3` | `prepare`, or `null`.
+- `workload`: `w1` | `w2` | `w3` | `eq_true` | `eq_false` | `le_true` | `le_false` | `ge_true` | `ge_false` | `prepare`, or `null`. The `eq_*`, `le_*` and `ge_*` workloads are the single-predicate request types of the W matrix (`*_false` expects a rejected statement); `w2` is the four-comparison policy.
 - `input_sha256`: the sha256 of the frozen input JSON or `.wtns`.
 - `batch`: B, for S-B rows.
 
@@ -68,6 +69,11 @@ New row kinds:
 - `op`: `build` | `insert` | `insert_many` | `remove` | `revoke` | `revoke_many` | `unrevoke` | `update` | `sync` | `lookup` | `witness_member` | `witness_nonmember` | `path_verify` | `root_recompute` | `to_commitment` | `leaf_slots` | `refresh_incremental` | `refresh_rebuild` | `export` | `import` | `bandwidth`
 - `population`, `k` (number of updates, for refresh), `wall_us`, `iter`, `phase`
 - `bytes` (snapshot, index or delta size, where relevant), `heap_used_bytes`, `node_version`, `pkg_versions`
+
+`E2E`, one per composed registry-update workload (`registry_update` or `stale_root_retry`), from `e2e-registry.ts`:
+- `workload`, `stages` (each `name`, `wall_us`, `where` (`mac` | `phone` | `node`), `attempt`), `total_us` (the stage sum), `composed: true`
+- `iter`, `k` (updates applied), `revoked`, `population`, `d_iss`, `d_rev`, `stub`, `bench_bin`, `platform`, `product_model`, `commit`, `spartan2_rev`, `node_version`, `smoke`
+- `detail`: `attempt1` and `attempt2`, each with the overlapping timings kept out of the sum (`show_prove_ms`, `vk_load_ms`, `vk_digest_ms`), and `vk_in_verify`, true when a presentation reported only `verify_total`, so its `verify_total` stage includes the VK load
 
 `CRASH`, one per failed visit attempt:
 - `cell`, `attempt`, `signal` or `exit_code`, `stderr_tail`, `ts`
@@ -101,7 +107,7 @@ New row kinds:
 
 Items 9 onward override the numbered items above wherever they conflict.
 
-9. **One name per config.** The (8,20) headline is `config: "combined"` with `d_iss: 8, d_rev: 20`; "headline" appears only in cell ids. `config` takes exactly one of `v1|main|issuer|revocation|combined|variant`. Mobile DEVICE rows must carry `config`; it is never defaulted.
+9. **One name per config.** The (8,20) headline is `config: "combined"` with `d_iss: 8, d_rev: 20`; "headline" appears only in cell ids. `config` takes exactly one of `v1|main|issuer|revocation|combined|variant`, or a scenario config (`reg47|gp47|excl|excl0`) on SC cells and their shape rows, with `variant_of` naming the published config. Mobile DEVICE rows must carry `config`; it is never defaulted.
 10. **Verify definition, on every platform.**
     - `verify` is proof verification plus linkage only, with the VKs already in memory. It is the cross-platform comparable step.
     - `vk_load` reads VKs from storage. The row carries `vk_loaded` (for example `["prepare","show"]`). Platforms are compared on `vk_load` only for the first or cold iteration with both VKs loaded.
@@ -135,7 +141,7 @@ Items 9 onward override the numbered items above wherever they conflict.
     - Phone ITER rows carry `thermal_status` and `thermal_status_before`.
 16. **Provenance.**
     - Generic cells carry `circuit_commit`, the commit the r1cs, wtns and keys came from, alongside the harness `commit`.
-    - INPUT and SHAPE rows carry `commit`, the source tree of the circuits. `main`-circuit rows say `9557067`.
+    - INPUT and SHAPE rows carry `commit`, the source tree of the circuits. circuit rows say the last commit that touched `circom/circuits` in their worktree.
     - `spartan2_rev` is the locked rev, or `"n/a:<reason>"`.
     - PEAKMEM rows carry `commit`, `binary_sha256`, `command`, `config`, `d_iss`, `d_rev` and `threads`.
     - The rows of one cell share one `commit`, `r1cs_sha256` and `keys_sha256`.
@@ -160,14 +166,17 @@ Items 9 onward override the numbered items above wherever they conflict.
 |---|---|
 | `laptop/runs/<run_id>/bench.jsonl` | `DEVICE`/`SIZES`/`ITER`/`DONE`/`CONTROL` |
 | `laptop/shape.jsonl` | `SHAPE` |
+| `laptop/shape-sc.jsonl` | `SHAPE` rows of the scenario configs |
 | `variants/*.jsonl` | `SHAPE` and `INPUT` rows of the generic cells |
 | `registry/registry.jsonl` | `REGISTRY` |
+| `registry/registry-e2e.jsonl` | `REGISTRY` rows written by `e2e-registry.ts` |
+| `e2e/e2e-k<k>-r<revoked>.jsonl` | `E2E`; one file holds one k and one population |
 | `laptop/peakmem.jsonl` | `PEAKMEM` |
 | `mobile/<phase>/openacplus/<run_id>/<device>/**/bench.jsonl` | phone rows, as pulled by `ddp_run.py` (the actual layout). A phone cell is identified by the `DEVICE` row's `config`, `cell` and `product_model`, not by path. |
 
 ## Registry rows
 
-The `bench/openacplus/registry-server` branch (PR #129) writes the fields and ops below, through `circom/scripts/benchmarks/registry-bench.ts`. Readers ignore fields they do not know.
+`circom/scripts/benchmarks/registry-bench.ts` writes the fields and ops below, calling the `@coordination-network/*` packages directly. Readers ignore fields they do not know.
 
 New fields:
 - `calls`: 1, or 1000 for micro-ops. `wall_us` is per call and a float.

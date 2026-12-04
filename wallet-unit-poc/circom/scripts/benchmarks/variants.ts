@@ -33,18 +33,18 @@ const headline = {
 export function allCells(): Cell[] {
   const cells: Cell[] = [];
 
-  // S-N: capacity N with two active claims; Show nClaims = N, JWT maxMatches = N + 2.
+  // S-N: capacity N with two active claims; Show nClaims = N, JWT maxMatches = N + 2. Constraint counts only.
   for (const n of [2, 8, 16, 32, 64]) {
     const p = [n, ...REF_SHOW.slice(1)];
-    cells.push(show(`sn_show_n${n}`, "S-N", p, true, n === 2 ? { reuse: headline } : {}));
+    cells.push(show(`sn_show_n${n}`, "S-N", p, n === 2, n === 2 ? { reuse: headline } : {}));
     cells.push({
-      name: `sn_jwt_n${n}`, matrix: "S-N", kind: "jwt", params: [2048, 2000, n + 2, 50, 128], wasm: n <= 16,
+      name: `sn_jwt_n${n}`, matrix: "S-N", kind: "jwt", params: [2048, 2000, n + 2, 50, 128], wasm: n === 2,
       ...(n === 2 ? { reuse: { r1cs: path.join(circomDir, "build", "jwt_2k", "jwt_2k.r1cs"), wasm: path.join(circomDir, "build", "jwt_2k", "jwt_2k_js", "jwt_2k.wasm") } } : {}),
     });
   }
 
   // S-D: revocation depth at issuer depth 8, issuer depth at revocation depth 20, and the corner.
-  const depths: [number, number][] = [[8, 8], [8, 16], [8, 20], [8, 24], [8, 32], [16, 20], [24, 20], [32, 20], [32, 32]];
+  const depths: [number, number][] = [[8, 8], [8, 12], [8, 16], [8, 20], [8, 24], [8, 32], [16, 20], [24, 20], [32, 20], [32, 32]];
   for (const [di, dr] of depths) {
     if (di === 8 && dr === 20) continue; // the reference, built by the headline compile
     cells.push(show(`sd_d${di}_r${dr}`, "S-D", [2, 2, 8, 64, di, dr], true, { heavy: di >= 24 || dr >= 24 }));

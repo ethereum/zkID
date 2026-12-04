@@ -3,7 +3,7 @@
  * re-pads to (N, M, T), attaches seeded registries and a policy, runs the wasm generator, checks the
  * witness against the r1cs, and appends one INPUT row per file set to variants/inputs.jsonl.
  *
- *   npx tsx scripts/benchmarks/build-inputs.ts [--base <show-2k.json>] [--only cell,cell] [--set timed|population|all] [--list]
+ *   npx tsx scripts/benchmarks/build-inputs.ts [--base <show-2k.json>] [--only cell,cell] [--set timed|correctness|population|all] [--list]
  */
 import { execSync } from "child_process";
 import * as crypto from "crypto";
@@ -53,14 +53,22 @@ export function jobs(set: string): Job[] {
     out.push({ cell: headline, workload: "w1", revoked: FULL, issuers: 256, matrix: "A1" });
     out.push({ cell: headline, workload: "w1", revoked: SD_REVOKED, issuers: SD_ISSUERS, matrix: "S-D" });
     for (const c of cells) {
+      const [, m, t] = c.params;
       if (c.name === headline) continue;
       if (c.matrix === "S-D") out.push({ cell: c.name, workload: "w1", revoked: SD_REVOKED, issuers: SD_ISSUERS, matrix: "S-D" });
-      if (c.matrix === "S-N") out.push({ cell: c.name, workload: "w1", revoked: FULL, issuers: 256, matrix: "S-N" });
-      if (c.matrix === "S-MT") out.push({ cell: c.name, workload: "w3", revoked: FULL, issuers: 256, matrix: "S-MT" });
+      if (c.matrix === "S-MT") {
+        out.push({ cell: c.name, workload: "w3", revoked: FULL, issuers: 256, matrix: "S-MT" });
+        if (m === 4 && t === 7) out.push({ cell: c.name, workload: "w2", revoked: FULL, issuers: 256, matrix: "W" });
+      }
     }
   }
   if (set === "population" || set === "all") {
     for (const r of [1024, 32768]) out.push({ cell: headline, workload: "w1", revoked: r, issuers: 256, matrix: "S-P" });
+  }
+  if (set === "correctness" || set === "all") {
+    for (const w of ["eq", "le", "ge"]) for (const tv of ["true", "false"]) {
+      out.push({ cell: headline, workload: `${w}_${tv}`, revoked: FULL, issuers: 256, matrix: "W" });
+    }
   }
   return out;
 }

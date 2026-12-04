@@ -13,6 +13,7 @@ import stage_generic_all
 import argparse
 import run_matrix
 import stage
+import stage_sc
 import stagelib as sl
 from test_constraints import r1cs_bytes
 
@@ -109,6 +110,22 @@ class Gate(unittest.TestCase):
     def test_total_cpu(self):
         self.assertTrue(run_matrix.gate_failures([(60.0, "a"), (50.0, "b")]))
 
+    def test_resolve_gap(self):
+        import tempfile, json as _json, os as _os
+        with tempfile.TemporaryDirectory() as d:
+            p = _os.path.join(d, "gap-overrides.json")
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", None, p), 30.0)
+            _json.dump({"w2-v6": 10}, open(p, "w"))
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", None, p), 10.0)
+            self.assertEqual(run_matrix.resolve_gap("sc-v6", None, p), 30.0)
+            self.assertEqual(run_matrix.resolve_gap("w2-v6", 45.0, p), 45.0)
+
+    def test_cpu_limit_raises_total_cap_only(self):
+        busy = [(60.0, "a"), (50.0, "b")]
+        self.assertTrue(run_matrix.idle_gate(60, sleep=lambda s: None, snapshot=lambda: busy, thermal=lambda: 0, total_limit=300.0))
+        self.assertFalse(run_matrix.idle_gate(-1, sleep=lambda s: None, snapshot=lambda: busy, thermal=lambda: 0))
+        self.assertFalse(run_matrix.idle_gate(-1, sleep=lambda s: None, snapshot=lambda: [(0, "cargo")], thermal=lambda: 0, total_limit=300.0))
+
     def test_needs_two_passing_checks(self):
         snaps = iter([[(0, "a")], [(0, "cargo")], [(0, "a")], [(0, "a")]])
         self.assertTrue(run_matrix.idle_gate(60, sleep=lambda s: None, snapshot=lambda: next(snaps), thermal=lambda: 0))
@@ -143,7 +160,8 @@ class Retry(unittest.TestCase):
                 f.write(json.dumps({"kind": "ITER", "attempt_rc": rc}) + "\n")
             return self.R(rc, "bus error")
 
-        kept = run_matrix.run_visit(cell, "r", 0, ctl, bench, runner=runner)
+        self.sleeps = []
+        kept = run_matrix.run_visit(cell, "r", 0, ctl, bench, runner=runner, sleep=self.sleeps.append)
         return kept, sl.read_jsonl(bench) if os.path.exists(bench) else []
 
     def test_signal_kill_is_retried_and_rows_dropped(self):
@@ -152,10 +170,25 @@ class Retry(unittest.TestCase):
         self.assertEqual([r["kind"] for r in rows], ["CRASH", "CONTROL", "CRASH", "CONTROL", "ITER"])
         self.assertEqual(rows[-1]["attempt_rc"], 0)
 
-    def test_gives_up_after_three_crashes(self):
-        kept, rows = self.run_it([-10, -10, -10])
+    def test_gives_up_after_six_crashes(self):
+        self.assertEqual(run_matrix.MAX_ATTEMPTS, 6)
+        kept, rows = self.run_it([-10] * 6)
         self.assertFalse(kept)
-        self.assertEqual([r["attempt"] for r in rows if r["kind"] == "CRASH"], [1, 2, 3])
+        self.assertEqual([r["attempt"] for r in rows if r["kind"] == "CRASH"], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(self.sleeps, [run_matrix.CRASH_WAIT] * 5)
+
+    def test_a_slow_nonzero_exit_is_not_retried(self):
+        kept, rows = self.run_it([1])
+        self.assertTrue(kept)
+        self.assertEqual([r["kind"] for r in rows], ["ITER"])
+
+    def test_empty_visits_are_reported_and_fail_the_run(self):
+        import io
+        out = io.StringIO()
+        self.assertEqual(run_matrix.report_empty_visits([("A2-combined-4k", 2), ("W-ge_true", 0)], out), 1)
+        self.assertIn("A2-combined-4k pass 2", out.getvalue())
+        self.assertIn("W-ge_true pass 0", out.getvalue())
+        self.assertEqual(run_matrix.report_empty_visits([], io.StringIO()), 0)
 
     def test_plain_failure_keeps_rows(self):
         kept, rows = self.run_it([1])
@@ -229,14 +262,26 @@ def committed_cells(name):
 
 class Matrices(unittest.TestCase):
     def test_visits_and_ids(self):
-        m = {k: committed_cells(k) for k in ("A1", "A2", "S-N", "S-D", "S-P", "S-MT", "S-B", "X2")}
+        m = {k: committed_cells(k) for k in ("A1", "A2", "S-D", "S-P", "S-MT", "S-B", "W")}
         ids = [c["id"] for cells in m.values() for c in cells]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(all(c["visits"] == 6 for c in m["A1"]))
-        self.assertTrue(all(c["visits"] == 3 for c in m["X2"]))
-        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-N", "S-D", "S-P", "S-MT", "S-B") for c in m[k]))
+        self.assertTrue(all(c["visits"] == 4 for k in ("A2", "S-D", "S-P", "S-MT", "S-B", "W") for c in m[k]))
         self.assertTrue(all(c["warm"] == 5 for cells in m.values() for c in cells))
-        self.assertTrue(all(c["threads"] == 1 for c in m["X2"]))
+
+    def test_a1_is_2k_only_and_has_no_v1(self):
+        self.assertEqual([c["id"] for c in committed_cells("A1")],
+                         [f"A1-{cfg}-2k" for cfg in ("main", "issuer", "revocation", "combined", "headline")])
+        self.assertEqual([c["id"] for c in committed_cells("A2")], ["A2-combined-4k"])
+
+    def test_sd_adds_the_d8_r12_cell(self):
+        self.assertIn("S-D-sd_d8_r12", [c["id"] for c in committed_cells("S-D")])
+
+    def test_w_cells_are_the_request_types(self):
+        w = committed_cells("W")
+        self.assertEqual([c["id"] for c in w], ["W-w2", "W-w1", "W-eq_true", "W-eq_false", "W-le_true", "W-le_false", "W-ge_true", "W-ge_false"])
+        self.assertEqual({c["cmd"] for c in w if c["id"] != "W-w2"}, {"run"})
+        self.assertEqual(w[0]["cmd"], "generic")
 
 
 if __name__ == "__main__":
@@ -277,7 +322,7 @@ class Smoke(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         bench = os.path.join(tmp, "b.jsonl")
         runner = lambda cmd, **kw: Retry.R(-10, "x")
-        run_matrix.run_visit(self.cell, "r", 0, self.ctl, bench, runner=runner, smoke=True)
+        run_matrix.run_visit(self.cell, "r", 0, self.ctl, bench, runner=runner, smoke=True, sleep=lambda s: None)
         self.assertTrue(all(r["smoke"] for r in sl.read_jsonl(bench)))
 
 
@@ -376,7 +421,11 @@ class ReviewFixes(unittest.TestCase):
         prep = stage_generic_all.build_meta(row, "prepare", os.path.join(tmp, "none.json"))
         self.assertEqual((prep["show_params"], prep["population"], prep["workload"], prep["linked"]), (None, None, None, False))
         names = [c for r in ("A1", "S-D") for c, _, _ in stage_generic_all.cells_for({"cell": "sn_show_n2", "matrix_id": r, "workload": "w1"})]
-        self.assertEqual(names, ["S-N-sn_show_n2", "S-D-sn_show_n2"])
+        self.assertEqual(names, ["S-D-sn_show_n2"])
+        w2 = {"cell": "smt_c_m4_t7", "matrix_id": "W", "workload": "w2"}
+        self.assertEqual(stage_generic_all.cells_for(w2), [("W-w2", "show", 2)])
+        self.assertEqual(stage_generic_all.cells_for(dict(w2, matrix_id="S-MT", workload="w3")), [("S-MT-smt_c_m4_t7", "show", 2)])
+        self.assertEqual(stage_generic_all.cells_for({"cell": "sn_jwt_n8", "matrix_id": "S-N", "workload": "w1"}), [])
         row = dict(row, circuit_commit="deadbee", input_sha256="aa", wtns_sha256="bb")
         self.assertEqual(stage_generic_all.build_meta(row, "show", os.path.join(tmp, "none.json"))["wtns_sha256"], "bb")
         self.assertEqual(stage_generic_all.build_meta(row, "show", os.path.join(tmp, "none.json"))["circuit_commit"], "deadbee")
@@ -388,18 +437,10 @@ class ReviewFixes(unittest.TestCase):
 
 
 class DataReviewItems(unittest.TestCase):
-    def test_single_thread_cells_name_their_base_cell(self):
-        x2 = committed_cells("X2")
-        self.assertEqual({c["id"]: c["base_cell"] for c in x2},
-                         {"X2-main-1t": "A1-main-2k", "X2-v1-1t": "A1-v1-2k", "X2-headline-1t": "A1-headline-2k"})
+    def test_chain_stages_one_credential_size_per_config(self):
         import stage_all
-        self.assertEqual(stage_all.cell_meta("X2-v1-1t"), ["--meta", json.dumps({"base_cell": "A1-v1-2k"})])
-        self.assertEqual(stage_all.cell_meta("A1-v1-2k"), [])
-
-    def test_shape_rows_use_circuit_commits(self):
-        import shape_all
-        self.assertEqual(shape_all.CIRCUIT_COMMIT["main"], "9557067")
-        self.assertEqual(set(shape_all.CIRCUIT_COMMIT), set(shape_all.DEPTHS))
+        self.assertEqual([c for _, c, _, _ in stage_all.chain_cells()],
+                         ["A1-main-2k", "A1-issuer-2k", "A1-revocation-2k", "A1-combined-2k", "A2-combined-4k"])
 
 
 class DriverGaps(unittest.TestCase):
@@ -464,3 +505,322 @@ class ProductParams(unittest.TestCase):
         self.assertEqual(sl.product_params("main", "1k")[0], [2, 2, 8, 64])
         self.assertIsNone(sl.product_params("v1", "8k")[0])
         self.assertEqual(sl.product_params("combined", "4k")[1][0], 4096)
+
+
+class RootLayout(unittest.TestCase):
+    iss, rev, exc = str((7 << 128) + 9), str((3 << 128) + 4), str((5 << 128) + 6)
+    roots = {"issuerRoot": iss, "revocationRoot": rev, "exclusionRoot": exc}
+
+    def test_parse(self):
+        self.assertEqual(stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"),
+                         {"issuerRoot": 1, "revocationRoot": 3, "exclusionRoot": 5})
+        self.assertEqual(stage.parse_root_layout("exclusionRoot:1"), {"exclusionRoot": 1})
+
+    def test_parse_rejects_bad_layouts(self):
+        for bad in ("issuerRoot", "issuerRoot:x", "fooRoot:1", "issuerRoot:1,issuerRoot:3", "issuerRoot:1,revocationRoot:2", "issuerRoot:0"):
+            with self.assertRaises(ValueError, msg=bad):
+                stage.parse_root_layout(bad)
+
+    def test_three_registry_layout(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "5", "6", "x"], "prepare_public": []}
+        out = stage.apply_registry_roots(e, self.roots, 20, stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"), 20)
+        self.assertEqual(out["show_public"][1:7], ["7", "9", "3", "4", "5", "6"])
+
+    def test_exclusion_root_mismatch_fails(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "8", "6", "x"], "prepare_public": []}
+        with self.assertRaises(RuntimeError):
+            stage.apply_registry_roots(e, self.roots, 20, stage.parse_root_layout("issuerRoot:1,revocationRoot:3,exclusionRoot:5"), 20)
+
+    def test_exclusion_only_layout(self):
+        e = {"show_public": ["1", "5", "6", "x"], "prepare_public": []}
+        stage.apply_registry_roots(e, {"exclusionRoot": self.exc}, 0, stage.parse_root_layout("exclusionRoot:1"), 20)
+        with self.assertRaises(RuntimeError):
+            stage.apply_registry_roots({"show_public": ["1", "5", "7", "x"]}, {"exclusionRoot": self.exc}, 0, {"exclusionRoot": 1}, 20)
+
+    def test_layout_skips_trees_of_depth_zero(self):
+        e = {"show_public": ["1", "7", "9", "99", "99", "x"]}
+        stage.apply_registry_roots(e, self.roots, 0, {"issuerRoot": 1, "revocationRoot": 3, "exclusionRoot": 5}, 0)
+
+    def test_default_layout_is_unchanged(self):
+        e = {"show_public": ["1", "7", "9", "3", "4", "x"], "prepare_public": []}
+        self.assertEqual(stage.apply_registry_roots(e, self.roots, 20)["show_public"][1:5], ["7", "9", "3", "4"])
+
+
+class ShowParamsSC(unittest.TestCase):
+    def test_new_configs(self):
+        self.assertEqual(sl.product_params("reg47", "2k")[0], [2, 4, 7, 64, 8, 20])
+        self.assertEqual(sl.product_params("gp47", "2k")[0], [2, 4, 7, 64])
+        self.assertEqual(sl.product_params("excl", "2k"), ([2, 2, 8, 64, 8, 20, 20], [2048, 2000, 4, 50, 128]))
+        self.assertEqual(sl.product_params("excl0", "2k")[0], [2, 2, 8, 64, 20])
+
+    def test_scenario_configs_map_to_sc_worktrees(self):
+        with mock.patch.dict(os.environ, {"OPENACPLUS_WORKTREES": "/w"}):
+            self.assertEqual(sl.worktree("gp47"), "/w/sc-gp47")
+            self.assertEqual(sl.worktree("excl0"), "/w/sc-excl0")
+            self.assertEqual(sl.worktree("variant"), "/w/combined")
+            self.assertEqual(sl.worktree("main"), "/w/main")
+
+
+class ExclusionFields(unittest.TestCase):
+    def test_excl_path_len_and_population(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "s.json")
+        json.dump({"issuerTreeDepth": "8", "revocationDepth": "20", "exclusionDepth": "20"}, open(p, "w"))
+        self.assertEqual(sl.excl_path_len(p), 20)
+        self.assertEqual(sl.path_lens(p), (8, 20))
+        json.dump({"messageHash": "1"}, open(p, "w"))
+        self.assertEqual(sl.excl_path_len(p), 0)
+        self.assertEqual(sl.population_from_roots({"issuers": 256, "revoked": 1046528, "excluded": 1046528, "seed": 1}),
+                         {"issuers": 256, "revoked": 1046528, "excluded": 1046528})
+        self.assertEqual(sl.population_from_roots({"issuers": 256, "revoked": 5}), {"issuers": 256, "revoked": 5})
+        self.assertEqual(sl.population_from_roots({"excluded": 7}), {"excluded": 7})
+        self.assertIsNone(sl.population_from_roots({"seed": 1}))
+
+
+SC_IDS = ["SC-ctl-headline", "SC-ctl-main", "SC-headline-pid", "SC-main-pid", "SC-reg47-br", "SC-reg47-inc",
+          "SC-gp47-br", "SC-gp47-inc", "SC-excl-pid", "SC-excl0-pid"]
+
+
+class SCMatrices(unittest.TestCase):
+    def test_sc_cells(self):
+        cells = committed_cells("SC")
+        self.assertEqual([c["id"] for c in cells], SC_IDS)
+        for c in cells:
+            self.assertEqual((c["cmd"], c["matrix_id"], c["visits"], c["warm"], c["args"]), ("run", "SC", 6, 5, ["--size", "2k"]))
+            self.assertEqual(c["stage"], f"sc/{c['id']}")
+
+    def test_pm_sc_cells(self):
+        cells = committed_cells("PM-SC")
+        self.assertEqual([c["stage"] for c in cells], ["sc/SC-excl-pid", "sc/SC-excl0-pid", "sc/SC-reg47-inc"])
+        for c in cells:
+            self.assertEqual((c["cmd"], c["visits"], c["phases"]), ("peakmem", 3, ["prepare", "present", "verify", "online"]))
+            self.assertIn(c["stage"].split("/")[1], stage_sc.CELLS)
+
+    def test_ids_do_not_collide_with_published_cells(self):
+        published = {c["id"] for k in ("A1", "A2", "S-B", "S-D", "S-MT", "S-P", "W") for c in committed_cells(k)}
+        self.assertFalse(published & {c["id"] for k in ("SC", "PM-SC") for c in committed_cells(k)})
+
+
+class StageSC(unittest.TestCase):
+    def test_table_matches_matrix_order(self):
+        self.assertEqual(list(stage_sc.CELLS), SC_IDS)
+
+    def test_every_cell_is_sc_prefixed_and_described(self):
+        for cid, c in stage_sc.CELLS.items():
+            self.assertTrue(cid.startswith("SC-"))
+            self.assertIn(c["fixture"], ("F_def", "F_pid", "F_inc"))
+            self.assertIn(c["request"], ("R-AGE", "R-BR", "R-INC", "R-EXCL"))
+            self.assertIn(c["kind"], ("clone", "build"))
+            if c.get("layout"):
+                lay = stage.parse_root_layout(c["layout"])
+                self.assertEqual("exclusionRoot" in lay, c.get("d_excl", 0) > 0)
+                self.assertEqual("revocationRoot" in lay, c.get("d_rev", 0) > 0)
+
+    def test_clones_name_published_base_cells(self):
+        bases = {c["base"] for c in stage_sc.CELLS.values() if c["kind"] == "clone"}
+        self.assertEqual(bases, {"headline/A1-headline-2k", "main/A1-main-2k"})
+
+    def test_build_cells_name_a_v6_worktree_and_inputs(self):
+        for cid, c in stage_sc.CELLS.items():
+            if c["kind"] == "build":
+                self.assertTrue(c["worktree"].startswith("sc-"))
+                self.assertEqual(sl.WORKTREE_DIR[c["config"]], c["worktree"])
+                self.assertTrue(c["base_ref"].startswith("bench/openacplus-v6/"))
+                self.assertTrue(c["inputs"])
+
+    def test_guard_refuses_published_ids(self):
+        stage_sc.guard("SC-excl-pid")
+        for bad in ("A1-headline-2k", "W-w1", "S-B-1", "SC", "../SC-x", "SC-a/b"):
+            with self.assertRaises(ValueError, msg=bad):
+                stage_sc.guard(bad)
+
+    def test_stage_root_is_a_new_subtree(self):
+        self.assertEqual(stage_sc.STAGE_DIR, "sc")
+        self.assertNotIn(stage_sc.STAGE_DIR, ("main", "issuer", "revocation", "combined", "headline", "variant", "_store"))
+
+    def test_clone_meta_marks_the_clone_and_keeps_the_rest(self):
+        base = {"cell": "A1-main-2k", "matrix_id": "A1", "keys_sha256": {"k": "x"}, "config": "main"}
+        m = stage_sc.clone_meta(base, "SC-ctl-main", "A1-main-2k", {"fixture": "F_def"})
+        self.assertEqual((m["cell"], m["matrix_id"], m["clone_of"], m["fixture"]), ("SC-ctl-main", "SC", "A1-main-2k", "F_def"))
+        self.assertEqual((m["keys_sha256"], m["config"]), ({"k": "x"}, "main"))
+        self.assertEqual(base["cell"], "A1-main-2k")
+
+    def test_clone_takes_population_and_registry_hash_from_its_own_roots(self):
+        base = {"population": {"issuers": 256, "revoked": 1046528}, "input_sha256_registry": "base"}
+        m = stage_sc.registry_meta(dict(base), "newsha", {"issuers": 256, "revoked": 99, "excluded": 7, "issuerRoot": "1"})
+        self.assertEqual(m["population"], {"issuers": 256, "revoked": 99, "excluded": 7})
+        self.assertEqual(m["input_sha256_registry"], "newsha")
+        self.assertNotIn("population", stage_sc.registry_meta(dict(base), "s", {"issuerRoot": "1"}))
+
+    def test_stage_clone_applies_the_registry_meta_of_its_own_roots(self):
+        import shutil
+        root = sl.bench_root()
+        base = sl.cell_dir("headline", "A1-headline-2k")
+        inp = os.path.join(root, "scenarios", "inputs", "headline-pid")
+        for d in (os.path.join(base, "docs"), inp):
+            os.makedirs(d, exist_ok=True)
+        for name in ("jwt_input.json", "show_input.json"):
+            open(os.path.join(base, "docs", name), "w").close()
+        json.dump({"cell": "A1-headline-2k", "population": {"issuers": 256, "revoked": 1046528}, "input_sha256_registry": "base"},
+                  open(os.path.join(base, "meta.json"), "w"))
+        json.dump({"issuerTreeDepth": "8", "revocationDepth": "20"}, open(os.path.join(inp, "show.json"), "w"))
+        json.dump({}, open(os.path.join(inp, "show.jwt.json"), "w"))
+        roots = {"issuers": 256, "revoked": 99, "issuerRoot": "5", "revocationRoot": "6"}
+        json.dump(roots, open(os.path.join(inp, "show.roots.json"), "w"))
+
+        def fake_emit(cell, size):
+            limbs = lambda r: [str(int(r) >> 128), str(int(r) & ((1 << 128) - 1))]
+            json.dump({"show_public": ["1", *limbs(5), *limbs(6)], "prepare_public": []}, open(os.path.join(cell, "docs", "expected.json"), "w"))
+
+        try:
+            with mock.patch.object(stage, "emit_expected", fake_emit):
+                cell = stage_sc.stage_clone("SC-headline-pid", stage_sc.CELLS["SC-headline-pid"])
+            meta = json.load(open(os.path.join(cell, "meta.json")))
+            self.assertEqual(meta["population"], {"issuers": 256, "revoked": 99})
+            self.assertEqual(meta["input_sha256_registry"], meta["input_sha256"]["show"])
+            self.assertNotEqual(meta["input_sha256_registry"], "base")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(sl.cell_dir("sc", "SC-headline-pid"), ignore_errors=True)
+            shutil.rmtree(inp, ignore_errors=True)
+
+    def test_missing_sources_lists_absent_files(self):
+        d = tempfile.mkdtemp()
+        self.assertEqual(len(stage_sc.missing_inputs(d, "reg47/inc", roots=True)), 3)
+        os.makedirs(os.path.join(d, "reg47", "inc"))
+        for n in ("show.json", "show.jwt.json", "show.roots.json"):
+            open(os.path.join(d, "reg47", "inc", n), "w").write("{}")
+        self.assertEqual(stage_sc.missing_inputs(d, "reg47/inc", roots=True), [])
+
+    def test_provenance_from_a_worktree(self):
+        import subprocess
+        wt = tempfile.mkdtemp()
+        run = lambda *a: subprocess.run(["git", "-C", wt, *a], check=True, capture_output=True)
+        run("init", "-q")
+        run("config", "user.email", "a@b")
+        run("config", "user.name", "n")
+        os.makedirs(os.path.join(wt, "wallet-unit-poc", "circom", "circuits"))
+        open(os.path.join(wt, "wallet-unit-poc", "circom", "circuits", "x.circom"), "w").write("a")
+        run("add", ".")
+        run("commit", "-q", "-m", "c1")
+        open(os.path.join(wt, "other.txt"), "w").write("b")
+        run("add", ".")
+        run("commit", "-q", "-m", "c2")
+        pv = stage_sc.provenance(wt, "HEAD~1")
+        self.assertEqual(set(pv), {"bench_sha", "base_sha", "circuit_commit", "worktree_dirty"})
+        self.assertEqual(pv["base_sha"], pv["circuit_commit"])
+        self.assertNotEqual(pv["bench_sha"], pv["base_sha"])
+        self.assertFalse(pv["worktree_dirty"])
+        open(os.path.join(wt, "other.txt"), "w").write("changed")
+        self.assertTrue(stage_sc.provenance(wt, "HEAD~1")["worktree_dirty"])
+
+    def test_feature_binary_must_be_the_bench_binary(self):
+        d = tempfile.mkdtemp()
+        a, b = os.path.join(d, "a"), os.path.join(d, "b")
+        open(a, "wb").write(b"xx emit-expected yy")
+        open(b, "wb").write(b"other bin")
+        self.assertTrue(stage_sc.is_bench_binary(a))
+        self.assertFalse(stage_sc.is_bench_binary(b))
+
+
+class ShapeSC(unittest.TestCase):
+    def test_scenario_configs(self):
+        import shape_all
+        self.assertEqual(shape_all.DEPTHS["gp47"], (0, 0))
+        self.assertEqual(shape_all.DEPTHS["reg47"], (8, 20))
+        self.assertEqual(shape_all.D_EXCL, {"excl": 20, "excl0": 20})
+        self.assertEqual(set(shape_all.VARIANT_OF), {"reg47", "gp47", "excl", "excl0"})
+
+    def test_show_params_by_circuit(self):
+        import shape_all
+        self.assertEqual(shape_all.show_params("reg47", "show"), [2, 4, 7, 64, 8, 20])
+        self.assertEqual(shape_all.show_params("gp47", "show"), [2, 4, 7, 64])
+        self.assertEqual(shape_all.show_params("excl", "show_excl"), [2, 2, 8, 64, 8, 20, 20])
+        self.assertEqual(shape_all.show_params("excl0", "show_excl"), [2, 2, 8, 64, 20])
+        self.assertEqual(shape_all.show_params("excl", "show"), [2, 2, 8, 64, 8, 20])
+        self.assertEqual(shape_all.show_params("excl0", "show"), [2, 2, 8, 64])
+        self.assertIsNone(shape_all.show_params("reg47", "jwt_2k"))
+        self.assertEqual(shape_all.show_params("headline", "show"), [2, 2, 8, 64, 8, 20])
+
+    def test_show_excl_uses_the_show_key(self):
+        import shape_all
+        self.assertEqual(shape_all.pk_name("2k", "show_excl"), "2k_show_proving.key")
+        self.assertEqual(shape_all.pk_name("2k", "show"), "2k_show_proving.key")
+        self.assertEqual(shape_all.pk_name("2k", "jwt_2k"), "2k_prepare_proving.key")
+
+
+class MainWiring(unittest.TestCase):
+    """run_matrix.main() with the binary, idle gate and sleeps replaced."""
+    R = Retry.R
+
+    def run_main(self, cells, behaviours, gate_results=(True,), extra_args=()):
+        import io
+        tmp = tempfile.mkdtemp()
+        matrix = os.path.join(tmp, "m.json")
+        with open(matrix, "w") as f:
+            json.dump({"cells": cells}, f)
+        run_id = os.path.basename(tmp)
+        calls, gate_kwargs = [], []
+        beh, gates = iter(behaviours), iter(gate_results)
+
+        def fake_run(cmd, **kw):
+            rc, rows = next(beh)
+            with open(cmd[cmd.index("--out") + 1], "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            calls.append(cmd)
+            return self.R(rc, "")
+
+        def fake_gate(timeout, total_limit=100.0, **kw):
+            gate_kwargs.append(total_limit)
+            return next(gates)
+
+        err = io.StringIO()
+        import types
+        shim = types.SimpleNamespace(run=fake_run, Popen=mock.MagicMock())
+        with mock.patch.object(run_matrix, "subprocess", shim), \
+                mock.patch.object(run_matrix, "idle_gate", fake_gate), \
+                mock.patch.object(run_matrix.time, "sleep", lambda s: None), \
+                mock.patch.object(sl, "control_snapshot", lambda: {"power": "ac", "therm": 100, "thermal_pressure": 0}), \
+                mock.patch.object(sys, "stderr", err):
+            with self.assertRaises(SystemExit) as cm:
+                run_matrix.main([matrix, "--run-id", run_id, "--smoke", "--warm", "1", "--visits", "1", "--gap", "0", *extra_args])
+        rows = sl.read_jsonl(run_matrix.bench_path(run_id, True))
+        return cm.exception.code, rows, gate_kwargs, err.getvalue()
+
+    cell = {"id": "c", "stage": "x/y", "visits": 1, "cmd": "run"}
+    iter_row = {"kind": "ITER", "ok": True}
+
+    def test_controls_carry_cpu_limit_and_gap_and_the_retry_gate_gets_the_limit(self):
+        code, rows, gates, _ = self.run_main([self.cell], [(-10, []), (0, [self.iter_row])], gate_results=(True, True), extra_args=("--cpu-limit", "77"))
+        self.assertIn(code, (0, None))
+        controls = [r for r in rows if r["kind"] == "CONTROL"]
+        self.assertEqual([c["attempt"] for c in controls], [1, 2])
+        for c in controls:
+            self.assertEqual((c["cpu_limit"], c["gap"]), (77.0, 0.0))
+        self.assertEqual(gates, [77.0, 77.0])
+
+    def test_all_crashed_visit_fails_the_run_and_is_listed(self):
+        code, rows, _, err = self.run_main([self.cell], [(-10, [])] * run_matrix.MAX_ATTEMPTS, gate_results=[True] * 6)
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
+    def test_nonzero_exit_without_rows_counts_as_empty(self):
+        code, rows, _, err = self.run_main([self.cell], [(2, [])])
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
+    def test_device_row_alone_counts_as_empty(self):
+        code, rows, _, err = self.run_main([self.cell], [(2, [{"kind": "DEVICE"}])])
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
+    def test_nonzero_exit_with_rows_is_kept(self):
+        code, rows, _, err = self.run_main([self.cell], [(1, [self.iter_row])])
+        self.assertIn(code, (0, None))
+        self.assertEqual([r["kind"] for r in rows if r["kind"] == "ITER"], ["ITER"])
+
+    def test_gate_failure_reports_the_empty_visits_before_exiting(self):
+        b = dict(self.cell, id="d")
+        code, rows, _, err = self.run_main([self.cell, b], [(2, [])], gate_results=(True, False))
+        self.assertIn("never passed", str(code))
+        self.assertIn("!!!   c pass 0", err)

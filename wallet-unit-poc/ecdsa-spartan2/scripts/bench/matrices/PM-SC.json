@@ -1,0 +1,47 @@
+{
+ "matrix_id": "PM-SC",
+ "cells": [
+  {
+   "id": "PM-SC-excl-pid",
+   "matrix_id": "PM-SC",
+   "cmd": "peakmem",
+   "stage": "sc/SC-excl-pid",
+   "config": "sc",
+   "visits": 3,
+   "phases": [
+    "prepare",
+    "present",
+    "verify",
+    "online"
+   ]
+  },
+  {
+   "id": "PM-SC-excl0-pid",
+   "matrix_id": "PM-SC",
+   "cmd": "peakmem",
+   "stage": "sc/SC-excl0-pid",
+   "config": "sc",
+   "visits": 3,
+   "phases": [
+    "prepare",
+    "present",
+    "verify",
+    "online"
+   ]
+  },
+  {
+   "id": "PM-SC-reg47-inc",
+   "matrix_id": "PM-SC",
+   "cmd": "peakmem",
+   "stage": "sc/SC-reg47-inc",
+   "config": "sc",
+   "visits": 3,
+   "phases": [
+    "prepare",
+    "present",
+    "verify",
+    "online"
+   ]
+  }
+ ]
+}
