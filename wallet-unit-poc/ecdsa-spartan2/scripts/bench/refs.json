@@ -1,0 +1,250 @@
+{
+  "release": {
+    "tag": "v6.0.0",
+    "commit": "df6b190"
+  },
+  "spartan2": {
+    "git": "https://github.com/0xVikasRushi/Spartan2.git",
+    "rev": "0578977",
+    "pin": "0578977f51cf0989dc90ec4fec5a951e5cec7fe8"
+  },
+  "configs": {
+    "main": {
+      "base_sha": "df6b190aaa23d204017aba84a433fc1f8986802b",
+      "bench_sha": "333578704940f2aede8e1e03602fa115f048e0ab",
+      "circuit_commit": "df6b190aaa23d204017aba84a433fc1f8986802b",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "499989c21e19d1b3134a652a35a5f1df00e55c81072e47b84998943fbb1606d0"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "3c2e7c71419cbc66be9c8d6171b7f85fbd2ed2971a5903f9088db5db5d1acbc2"
+        }
+      ]
+    },
+    "issuer": {
+      "base_sha": "5d645db1adc5abd09e6a365bab421bc69591cd3a",
+      "bench_sha": "86acfd2a583b3c02edc8495e4bf1adf3eeb55831",
+      "circuit_commit": "5d645db1adc5abd09e6a365bab421bc69591cd3a",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "ad53192c61e73f8572c267b8e936f748290ab2ca24379f2543ea9bbb2d4ab0eb"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "e28f15ffbcf7955c08050fb39167b6fbe68ed7bec94aabd0343af28177fba766"
+        }
+      ]
+    },
+    "revocation": {
+      "base_sha": "aa271dd467d34a60803b54c0ab418b8ae97cba4c",
+      "bench_sha": "0ba3918e4c7234d8ea14ed0fda656fbafd48b8d7",
+      "circuit_commit": "aa271dd467d34a60803b54c0ab418b8ae97cba4c",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "f7f71b387b2b63393aa2ce8bd404a9ac20cf60de9f6cfb4693d98b3717ba5f10"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "7ab287a9f86c457f2ccc13c5fa63ad1b288fc4372d529e22420d23d1339337d4"
+        }
+      ]
+    },
+    "combined": {
+      "base_sha": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "bench_sha": "8a3487bc891793b95a05bf58212ebfcd46a1c0e0",
+      "circuit_commit": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "eeb5b50d80ff239487171b0e6809ca3aa327b86d75deb7b23130ae7065a89b65"
+        },
+        {
+          "circuit": "jwt_4k",
+          "jwt_size": "4k",
+          "r1cs_sha256": "f5d2376434d0cb61d7384e4b633811721841b4a75aa78d8b1df8f2386f8d1ea7"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "06614266f62d123927c66b608320c46dfe2e80d0ba01a53d32f8cbdac96b7cd4"
+        }
+      ]
+    },
+    "headline": {
+      "base_sha": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "bench_sha": "4f95e2a740f57b62ca23477004b6f80e850f10fd",
+      "circuit_commit": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "eeb5b50d80ff239487171b0e6809ca3aa327b86d75deb7b23130ae7065a89b65"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "f99a604c362936c37882b852e115ecaad3889fff76ae56c49bc9d45c2ed52c88"
+        }
+      ]
+    },
+    "gp47": {
+      "base_sha": "333578704940f2aede8e1e03602fa115f048e0ab",
+      "bench_sha": "7cab7914b14f39fb77f08c99cf551140d067aa7e",
+      "circuit_commit": "b14f8f8721ecc35e25957b5cc9cb402d428a8943",
+      "spartan2_rev": "0578977",
+      "stacked_on": "main",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "499989c21e19d1b3134a652a35a5f1df00e55c81072e47b84998943fbb1606d0"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "da2142a53148b0f13efeeccc2f9a6311839ea19429f54154d4c4c360dc61f753"
+        }
+      ]
+    },
+    "excl0": {
+      "base_sha": "333578704940f2aede8e1e03602fa115f048e0ab",
+      "bench_sha": "ecfbd4588167cc547f17447977ce00b92e26fc09",
+      "circuit_commit": "6dbe1290aca6eef0ca6eb049ac90f6b59b75eb1f",
+      "spartan2_rev": "0578977",
+      "stacked_on": "main",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "499989c21e19d1b3134a652a35a5f1df00e55c81072e47b84998943fbb1606d0"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "3c2e7c71419cbc66be9c8d6171b7f85fbd2ed2971a5903f9088db5db5d1acbc2"
+        },
+        {
+          "circuit": "show_excl",
+          "jwt_size": null,
+          "r1cs_sha256": "b0b623934670ecbe59d7a29d7585fd1cbf1f35c17089f281431fcccc8ace8e61"
+        }
+      ]
+    },
+    "reg47": {
+      "base_sha": "4f95e2a740f57b62ca23477004b6f80e850f10fd",
+      "bench_sha": "dbeb3412c8efd0f206794feb9068acf65df8e5fd",
+      "circuit_commit": "14922efafca6bf2605b150425e40d84daf002f9b",
+      "spartan2_rev": "0578977",
+      "stacked_on": "headline",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "eeb5b50d80ff239487171b0e6809ca3aa327b86d75deb7b23130ae7065a89b65"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "95cb2a983c92440ea3d47cff6aac7e787679a5afcefccf60b213133b7d81fd62"
+        }
+      ]
+    },
+    "excl": {
+      "base_sha": "4f95e2a740f57b62ca23477004b6f80e850f10fd",
+      "bench_sha": "d50c1c3904c78b4cd7fc2d7dcebdea6081986466",
+      "circuit_commit": "d6211433d742952a9483ab18db4e6fc19ca9dd1e",
+      "spartan2_rev": "0578977",
+      "stacked_on": "headline",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "eeb5b50d80ff239487171b0e6809ca3aa327b86d75deb7b23130ae7065a89b65"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "f99a604c362936c37882b852e115ecaad3889fff76ae56c49bc9d45c2ed52c88"
+        },
+        {
+          "circuit": "show_excl",
+          "jwt_size": null,
+          "r1cs_sha256": "3cb6fcd140e7b0321bd224af3cde8006163f1022e543cbc5848cd7b281c1d0f0"
+        }
+      ]
+    },
+    "drivers": {
+      "bench_sha": "5540869d432856d817862706f3fd8da28d236029",
+      "base_sha": "c966bf1c08926f6505a998a6e0c67eadebe1cf02",
+      "note": "bench drivers only; no circuits",
+      "spartan2_rev": "0578977",
+      "r1cs": []
+    },
+    "mobile_a0": {
+      "bench_sha": "9f09a9e98d668cd400d21fdd6bc3b435ed89c1fa",
+      "base_sha": "df6b190aaa23d204017aba84a433fc1f8986802b",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "499989c21e19d1b3134a652a35a5f1df00e55c81072e47b84998943fbb1606d0"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "3c2e7c71419cbc66be9c8d6171b7f85fbd2ed2971a5903f9088db5db5d1acbc2"
+        }
+      ]
+    },
+    "mobile_aplus": {
+      "bench_sha": "cad5d947fa18e7c89571ce7d556dba6a06a478f4",
+      "base_sha": "6ef8b404aded0aad0d4bcd8ee1e9342b0a5688db",
+      "spartan2_rev": "0578977",
+      "r1cs": [
+        {
+          "circuit": "jwt_2k",
+          "jwt_size": "2k",
+          "r1cs_sha256": "eeb5b50d80ff239487171b0e6809ca3aa327b86d75deb7b23130ae7065a89b65"
+        },
+        {
+          "circuit": "show",
+          "jwt_size": null,
+          "r1cs_sha256": "f99a604c362936c37882b852e115ecaad3889fff76ae56c49bc9d45c2ed52c88"
+        }
+      ]
+    }
+  },
+  "commit_aliases": {
+    "68b7313": "3335787"
+  },
+  "commit_alias_note": "68b7313 is the commit the main-config shape rows were stamped with: an ancestor of v6.0.0 (df6b190) with no circom diff to it. Provenance names the measured GP bench commit 3335787 (bench/openacplus-v6/main on df6b190).",
+  "source_run_ids": {
+    "laptop/shape.jsonl": "shape-v6",
+    "laptop/shape-sc.jsonl": "shape-sc-v6",
+    "variants/shape.jsonl": "shape-v6-variants",
+    "laptop/peakmem*.jsonl": "peakmem-v6",
+    "registry/registry.jsonl": "registry-v6",
+    "registry/registry-e2e.jsonl": "registry-e2e-v6",
+    "e2e/e2e-k1-*.jsonl": "e2e-v6-k1",
+    "e2e/e2e-k100-*.jsonl": "e2e-v6-k100",
+    "e2e/e2e-k1000-*.jsonl": "e2e-v6-k1000"
+  }
+}
