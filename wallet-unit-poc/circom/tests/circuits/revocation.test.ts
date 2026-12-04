@@ -2,7 +2,7 @@ import type { WitnessTester } from "circomkit";
 import assert from "assert";
 import { randomBytes } from "crypto";
 import { circomkit } from "../common/index.ts";
-import { witnessIndices } from "../common/witness-signals.ts";
+import { witnessValues } from "../common/witness-signals.ts";
 import { bindPredicateName } from "../common/claim-identity.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { generateShowCircuitParams, generateShowInputs, signDeviceNonce } from "../../src/show.ts";
@@ -238,9 +238,8 @@ describe("JWT revocation value extraction", () => {
     const witness = await circuit.calculateWitness(mockData.circuitInputs);
     await circuit.expectConstraintPass(witness);
 
-    const indices = await witnessIndices(circuit, ["main.RevocationValue[0]", "main.RevocationValue[1]"]);
     assert.deepStrictEqual(
-      indices.map((i) => witness[i]),
+      await witnessValues(circuit, witness, ["main.RevocationValue[0]", "main.RevocationValue[1]"]),
       toLimbs(mockData.revocationValue),
     );
   });

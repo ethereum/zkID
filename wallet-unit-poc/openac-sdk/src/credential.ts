@@ -7,7 +7,7 @@ import {
 } from "./utils.js";
 import { InputError } from "./errors.js";
 import { REVOCATION_VALUE_CLAIM, decodeRevocationValue } from "./revocation.js";
-import type { DisclosedClaim, EcdsaPublicKey } from "./types.js";
+import type { DisclosedClaim, EcdsaPublicKey, JsonValue } from "./types.js";
 
 export class Credential {
   readonly header: Record<string, unknown>;
@@ -80,6 +80,16 @@ export class Credential {
     const claims: DisclosedClaim[] = disclosures.map((raw, index) => {
       return parseDisclosure(raw, index);
     });
+    const claimNames = new Set<string>();
+    for (const claim of claims) {
+      if (claimNames.has(claim.name)) {
+        throw new InputError(
+          "AMBIGUOUS_PAYLOAD",
+          `Credential discloses claim "${claim.name}" more than once; duplicate claim names are ambiguous`,
+        );
+      }
+      claimNames.add(claim.name);
+    }
 
     return new Credential(
       jwt,
@@ -145,7 +155,11 @@ export class Credential {
 }
 
 export interface CredentialProfileOptions {
-  /** Trusted current time in seconds since epoch. Defaults to the local clock. */
+  /**
+   * Current time (seconds since epoch) for the holder-side exp/nbf check.
+   * Defaults to the local clock. This check is not part of the proof, so a
+   * relying party must check exp/nbf itself.
+   */
   now?: number;
   /** Tolerated clock skew in seconds for nbf/exp. Default 60. */
   clockSkewSec?: number;
@@ -225,7 +239,7 @@ function parseDisclosure(raw: string, index: number): DisclosedClaim {
     );
   }
 
-  let parsed: unknown[];
+  let parsed: unknown;
   try {
     parsed = JSON.parse(decoded);
   } catch (e) {
@@ -236,23 +250,28 @@ function parseDisclosure(raw: string, index: number): DisclosedClaim {
     );
   }
 
-  if (!Array.isArray(parsed) || parsed.length < 3) {
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length !== 3 ||
+    typeof parsed[0] !== "string" ||
+    typeof parsed[1] !== "string"
+  ) {
     throw new InputError(
       "MISSING_DISCLOSURE",
-      `Invalid disclosure format at index ${index}: expected [salt, name, value]`,
+      `Invalid disclosure format at index ${index}: expected [string salt, string name, value]`,
     );
   }
 
-  const [salt, name, value] = parsed;
+  const [salt, name, value] = parsed as [string, string, JsonValue];
 
   const digestBytes = sha256(new TextEncoder().encode(raw));
   const digest = base64urlEncode(digestBytes);
 
   return {
     index,
-    salt: String(salt),
-    name: String(name),
-    value: String(value),
+    salt,
+    name,
+    value,
     raw,
     digest,
   };
