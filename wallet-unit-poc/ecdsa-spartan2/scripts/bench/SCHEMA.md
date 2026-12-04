@@ -73,7 +73,7 @@ New row kinds:
 `E2E`, one per composed registry-update workload (`registry_update` or `stale_root_retry`), from `e2e-registry.ts`:
 - `workload`, `stages` (each `name`, `wall_us`, `where` (`mac` | `phone` | `node`), `attempt`), `total_us` (the stage sum), `composed: true`
 - `iter`, `k` (updates applied), `revoked`, `population`, `d_iss`, `d_rev`, `stub`, `bench_bin`, `platform`, `product_model`, `commit`, `spartan2_rev`, `node_version`, `smoke`
-- `detail`: the overlapping timings kept out of the sum (`show_prove_ms`, `vk_load_ms`, `vk_digest_ms` per attempt)
+- `detail`: `attempt1` and `attempt2`, each with the overlapping timings kept out of the sum (`show_prove_ms`, `vk_load_ms`, `vk_digest_ms`), and `vk_in_verify`, true when a presentation reported only `verify_total`, so its `verify_total` stage includes the VK load
 
 `CRASH`, one per failed visit attempt:
 - `cell`, `attempt`, `signal` or `exit_code`, `stderr_tail`, `ts`
