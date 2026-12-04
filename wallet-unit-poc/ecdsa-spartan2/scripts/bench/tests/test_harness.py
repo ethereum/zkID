@@ -708,3 +708,75 @@ class ShapeSC(unittest.TestCase):
         self.assertEqual(shape_all.pk_name("2k", "show_excl"), "2k_show_proving.key")
         self.assertEqual(shape_all.pk_name("2k", "show"), "2k_show_proving.key")
         self.assertEqual(shape_all.pk_name("2k", "jwt_2k"), "2k_prepare_proving.key")
+
+
+class MainWiring(unittest.TestCase):
+    """run_matrix.main() with the binary, idle gate and sleeps replaced."""
+    R = Retry.R
+
+    def run_main(self, cells, behaviours, gate_results=(True,), extra_args=()):
+        import io
+        tmp = tempfile.mkdtemp()
+        matrix = os.path.join(tmp, "m.json")
+        with open(matrix, "w") as f:
+            json.dump({"cells": cells}, f)
+        run_id = os.path.basename(tmp)
+        calls, gate_kwargs = [], []
+        beh, gates = iter(behaviours), iter(gate_results)
+
+        def fake_run(cmd, **kw):
+            rc, rows = next(beh)
+            with open(cmd[cmd.index("--out") + 1], "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            calls.append(cmd)
+            return self.R(rc, "")
+
+        def fake_gate(timeout, total_limit=100.0, **kw):
+            gate_kwargs.append(total_limit)
+            return next(gates)
+
+        err = io.StringIO()
+        import types
+        shim = types.SimpleNamespace(run=fake_run, Popen=mock.MagicMock())
+        with mock.patch.object(run_matrix, "subprocess", shim), \
+                mock.patch.object(run_matrix, "idle_gate", fake_gate), \
+                mock.patch.object(run_matrix.time, "sleep", lambda s: None), \
+                mock.patch.object(sl, "control_snapshot", lambda: {"power": "ac", "therm": 100, "thermal_pressure": 0}), \
+                mock.patch.object(sys, "stderr", err):
+            with self.assertRaises(SystemExit) as cm:
+                run_matrix.main([matrix, "--run-id", run_id, "--smoke", "--warm", "1", "--visits", "1", "--gap", "0", *extra_args])
+        rows = sl.read_jsonl(run_matrix.bench_path(run_id, True))
+        return cm.exception.code, rows, gate_kwargs, err.getvalue()
+
+    cell = {"id": "c", "stage": "x/y", "visits": 1, "cmd": "run"}
+    iter_row = {"kind": "ITER", "ok": True}
+
+    def test_controls_carry_cpu_limit_and_gap_and_the_retry_gate_gets_the_limit(self):
+        code, rows, gates, _ = self.run_main([self.cell], [(-10, []), (0, [self.iter_row])], gate_results=(True, True), extra_args=("--cpu-limit", "77"))
+        self.assertIn(code, (0, None))
+        controls = [r for r in rows if r["kind"] == "CONTROL"]
+        self.assertEqual([c["attempt"] for c in controls], [1, 2])
+        for c in controls:
+            self.assertEqual((c["cpu_limit"], c["gap"]), (77.0, 0.0))
+        self.assertEqual(gates, [77.0, 77.0])
+
+    def test_all_crashed_visit_fails_the_run_and_is_listed(self):
+        code, rows, _, err = self.run_main([self.cell], [(-10, [])] * run_matrix.MAX_ATTEMPTS, gate_results=[True] * 6)
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
+    def test_nonzero_exit_without_rows_counts_as_empty(self):
+        code, rows, _, err = self.run_main([self.cell], [(2, [])])
+        self.assertEqual(code, 1)
+        self.assertIn("c pass 0", err)
+
+    def test_nonzero_exit_with_rows_is_kept(self):
+        code, rows, _, err = self.run_main([self.cell], [(1, [self.iter_row])])
+        self.assertIn(code, (0, None))
+        self.assertEqual([r["kind"] for r in rows if r["kind"] == "ITER"], ["ITER"])
+
+    def test_gate_failure_reports_the_empty_visits_before_exiting(self):
+        b = dict(self.cell, id="d")
+        code, rows, _, err = self.run_main([self.cell, b], [(2, [])], gate_results=(True, False))
+        self.assertIn("never passed", str(code))
+        self.assertIn("c pass 0", err)

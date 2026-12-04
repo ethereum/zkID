@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run matrix cells: round-robin over cells, reversed on alternate passes, idle-gated, one CONTROL row per visit.
 
-A visit is one `openac_bench` process. A visit killed by a signal is retried up to 3 times with its rows dropped
-and a CRASH row written per attempt.
+A visit is one `openac_bench` process. A visit killed by a signal is retried up to 6 times with its rows dropped
+and a CRASH row written per attempt. A visit that keeps no rows is listed at the end and fails the run.
 """
 import argparse
 import glob
@@ -145,16 +145,20 @@ def build_cmd(cell, run_id, out, p, ctl, smoke=False, attempt=1, gate_failed=Fal
     return cmd, env, d
 
 
-def run_visit(cell, run_id, p, ctl, bench_path, runner=subprocess.run, smoke=False, gap=0, gate=None,
-              sleep=time.sleep, snapshot=sl.control_snapshot):
-    """Returns True when the rows were kept. A retry waits `gap`, re-runs the gate and writes its own CONTROL row."""
+def run_visit(cell, run_id, p, ctl, bench_path, runner=None, smoke=False, gap=0, gate=None,
+              sleep=None, snapshot=None, cpu_limit=None):
+    """Returns True when the visit kept at least one row, whatever the exit code.
+
+    A crash retry waits max(gap, CRASH_WAIT), re-runs the gate and writes its own CONTROL row with cpu_limit and gap.
+    """
+    sleep, snapshot = sleep or time.sleep, snapshot or sl.control_snapshot
     gate_failed = False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if attempt > 1:
             sleep(max(gap, CRASH_WAIT))
             passed = gate() if gate else None
             control = lambda ok, **more: sl.append_jsonl(bench_path, {**({"smoke": True} if smoke else {}), "kind": "CONTROL", "cell": cell["id"], "pass": p,
-                                                                       "attempt": attempt, "idle_gate_pass": ok, **more, **snapshot()})
+                                                                       "attempt": attempt, "idle_gate_pass": ok, "cpu_limit": cpu_limit, "gap": gap, **more, **snapshot()})
             if passed is False:
                 control(False)
                 sleep(gap)
@@ -165,26 +169,29 @@ def run_visit(cell, run_id, p, ctl, bench_path, runner=subprocess.run, smoke=Fal
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as tmp:
             out = tmp.name
         cmd, env, d = build_cmd(cell, run_id, out, p, ctl, smoke, attempt, gate_failed)
-        r = runner(cmd, cwd=d, env=env, capture_output=True, text=True)
+        r = (runner or subprocess.run)(cmd, cwd=d, env=env, capture_output=True, text=True)
         if r.returncode < 0:
             os.unlink(out)
             sl.append_jsonl(bench_path, {**({"smoke": True} if smoke else {}), "kind": "CRASH", "cell": cell["id"], "attempt": attempt, "signal": -r.returncode,
                                          "stderr_tail": r.stderr[-400:], "ts": int(time.time())})
             continue
-        with open(out) as f, open(bench_path, "a") as dst:
-            dst.write(f.read())
+        with open(out) as f:
+            text = f.read()
         os.unlink(out)
+        with open(bench_path, "a") as dst:
+            dst.write(text)
         if r.returncode != 0:
             print(f"{cell['id']} pass {p}: exit {r.returncode}", file=sys.stderr)
-        return True
+        return any(line.strip() for line in text.splitlines())
     return False
 
 
-def report_empty_visits(empty, out=sys.stderr):
-    """Prints every visit whose attempts all crashed (no ITER rows kept); returns the exit status."""
+def report_empty_visits(empty, out=None):
+    """Prints every visit that kept no rows (crashed in all attempts, or exited without output); returns the exit status."""
     if not empty:
         return 0
-    print(f"!!! {len(empty)} visit(s) produced no rows after {MAX_ATTEMPTS} crashed attempts:", file=out)
+    out = out or sys.stderr
+    print(f"!!! {len(empty)} visit(s) produced no rows (crashed {MAX_ATTEMPTS} times or exited without output):", file=out)
     for cell_id, p in empty:
         print(f"!!!   {cell_id} pass {p}", file=out)
     return 1
@@ -240,9 +247,11 @@ def main(argv=None):
                                     "idle_gate_pass": ok, "cpu_limit": a.cpu_limit, "gap": a.gap,
                                     **({"gate": "skipped"} if a.no_gate else {"gate": "failed"} if ok is False else {}), **ctl})
             if ok is False:
+                report_empty_visits(empty)
                 sys.exit("idle gate never passed; stopping")
             if not run_visit(cell, a.run_id, p, ctl, bench, smoke=a.smoke, gap=a.gap,
-                             gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout, total_limit=a.cpu_limit))):
+                             gate=None if a.no_gate else (lambda: idle_gate(a.gate_timeout, total_limit=a.cpu_limit)),
+                             cpu_limit=a.cpu_limit):
                 empty.append((cell["id"], p))
             time.sleep(a.gap)
     finally:
