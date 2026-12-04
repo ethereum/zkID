@@ -676,13 +676,12 @@ fn present_cmd(o: &Opts) {
                 let verify_total_ms = total.elapsed().as_secs_f64() * 1000.0;
                 let t = Instant::now();
                 let shown = decimals(&spv);
-                let mut stmt = true;
-                for (key, at) in [("issuerRoot", 1usize), ("revocationRoot", 3)] {
-                    stmt &= roots[key].as_str().map_or(false, |r| root_limbs(r).map_or(false, |l| shown.get(at..at + 2) == Some(&l[..])));
-                }
+                // The issuer-only Show outputs expressionResult, then issuerRoot[hi, lo]; the statement follows.
+                const OUTPUTS: usize = 3;
+                let mut stmt = roots["issuerRoot"].as_str().map_or(false, |r| root_limbs(r).map_or(false, |l| shown.get(1..OUTPUTS) == Some(&l[..])));
                 if let Some(e) = &c.expected {
-                    // expressionResult (index 0) and the statement tail (5 onward) must match, as must Prepare's values.
-                    stmt &= decimals(&ppv) == e.prepare && shown.get(..1) == e.show.get(..1) && shown.get(5..) == e.show.get(5..);
+                    // expressionResult (index 0) and the statement tail (after the outputs) must match, as must Prepare's values.
+                    stmt &= decimals(&ppv) == e.prepare && shown.get(..1) == e.show.get(..1) && shown.get(OUTPUTS..) == e.show.get(OUTPUTS..);
                 }
                 line["ok"] = true.into();
                 line["statement_ok"] = stmt.into();
@@ -691,7 +690,7 @@ fn present_cmd(o: &Opts) {
                 line["vk_load_ms"] = (vk_load_us as f64 / 1000.0).into();
                 line["vk_digest_ms"] = (vk_digest_us as f64 / 1000.0).into();
                 line["statement_check_ms"] = (t.elapsed().as_secs_f64() * 1000.0).into();
-                line["roots"] = json!(shown.get(1..5).unwrap_or(&[]));
+                line["roots"] = json!(shown.get(1..OUTPUTS).unwrap_or(&[]));
             }
         }
     } else if let Err(e) = res {
