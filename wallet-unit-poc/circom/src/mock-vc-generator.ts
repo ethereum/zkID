@@ -104,6 +104,8 @@ export interface MockDataOptions {
   claimFormats?: number[];
   /** Issuer-chosen 32-byte revocation value signed as `revocation_value`. Random by default. */
   revocationValue?: bigint;
+  /** Extra top-level fields merged into the signed payload (tests only). */
+  extraPayload?: Record<string, unknown>;
 }
 
 export interface MockDataResult {
@@ -171,6 +173,7 @@ export async function generateMockData(options: MockDataOptions = {}): Promise<M
       },
     },
     nonce: nodeCrypto.randomBytes(16).toString("base64url"),
+    ...options.extraPayload,
   };
 
   if (options.targetPayloadLength) {

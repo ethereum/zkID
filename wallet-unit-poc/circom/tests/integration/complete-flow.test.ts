@@ -3,7 +3,7 @@ import { circomkit } from "../common/index.ts";
 import { generateMockData } from "../../src/mock-vc-generator.ts";
 import { generateShowCircuitParams, generateShowInputs, signDeviceNonce } from "../../src/show.ts";
 import { bindPredicateName } from "../common/claim-identity.ts";
-import { witnessIndices } from "../common/witness-signals.ts";
+import { witnessValues } from "../common/witness-signals.ts";
 import { buildRevocationWitness, createRevocationRegistry, toLimbs, bytesToBigInt } from "../../src/revocation.ts";
 import { DEFAULT_TEST_ISSUER, buildIssuerRegistry, generateIssuerMembershipInputs } from "../../src/issuer-hiding.ts";
 import { base64urlToBigInt } from "../../src/utils.ts";
@@ -116,18 +116,18 @@ describe("Complete Flow: Register (JWT) → Show Circuit", () => {
       await bindPredicateName(showInputs, 0, 0, "roc_birthday");
 
       // The revocation value Show proves against is the one the JWT circuit extracted.
-      const [hi, lo] = await witnessIndices(jwtCircuit, [
+      const [hi, lo] = await witnessValues(jwtCircuit, jwtWitness, [
         "main.RevocationValue[0]",
         "main.RevocationValue[1]",
       ]);
       const registry = createRevocationRegistry(Array.from({ length: 5 }, () => bytesToBigInt(randomBytes(32))));
       const revocation = buildRevocationWitness(issuer, mockData.revocationValue, registry, REVOCATION_MAX_DEPTH);
-      revocation.revocationValue = [jwtWitness[hi], jwtWitness[lo]];
+      revocation.revocationValue = [hi, lo];
 
-      // The Show .sym is too large for circomkit's output check, so read the outputs by index.
+      // The Show .sym is too large for circomkit's output check, so read the outputs from the witness.
       const showWitness = await showCircuit.calculateWitness({ ...showInputs, ...revocation });
       await showCircuit.expectConstraintPass(showWitness);
-      const outputs = await witnessIndices(showCircuit, [
+      const outputs = await witnessValues(showCircuit, showWitness, [
         "main.expressionResult",
         "main.issuerRoot[0]",
         "main.issuerRoot[1]",
@@ -135,7 +135,7 @@ describe("Complete Flow: Register (JWT) → Show Circuit", () => {
         "main.revocationRoot[1]",
       ]);
       assert.deepStrictEqual(
-        outputs.map((i) => showWitness[i]),
+        outputs,
         [1n, ...toLimbs(issuerRegistry.root), ...toLimbs(registry.root)],
       );
     });

@@ -21,8 +21,14 @@ import {
 } from "../src/index.js";
 import { buildJwtCircuitInputs } from "../src/inputs/jwt-input-builder.js";
 import {
+  JWT_PARAMS_BY_SIZE,
+  CLAIM_VALUES_WITNESS_START,
+  CLAIM_IDENTITY_WITNESS_START,
+} from "../src/sizing.js";
+import {
   buildShowCircuitInputs,
   signDeviceNonce,
+  PredicateOp,
 } from "../src/inputs/show-input-builder.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -502,22 +508,25 @@ describe("Full Pipeline via SDK (Prepare + Show with Shared Blinds)", () => {
     const jwtInputs = buildJwtCircuitInputs(
       credential,
       data.issuerPublicKey,
-      DEFAULT_JWT_PARAMS,
+      JWT_PARAMS_BY_SIZE["1k"],
       additionalMatches,
       decodeFlags,
       claimFormats,
     );
 
     // Step 4: Calculate JWT witness and prove Prepare circuit
-    const jwtWitness = await witnessCalculator.calculateJwtWitness(jwtInputs);
+    const jwtWitness = await witnessCalculator.calculateJwtWitness(jwtInputs, "1k");
     await backend.generateSharedBlinds();
     await backend.provePrepare();
     await backend.reblindPrepare();
 
     // Step 5: Build Show circuit inputs via SDK
-    // Extract normalizedClaimValues from JWT witness for shared witness consistency
-    const maxClaims = DEFAULT_JWT_PARAMS.maxMatches - 2;
-    const normalizedClaimValues = jwtWitness.slice(1, 1 + maxClaims);
+    // Claim values and identities from the JWT witness, as the prover reads them.
+    const maxClaims = JWT_PARAMS_BY_SIZE["1k"].maxMatches - 2;
+    const claimStart = CLAIM_VALUES_WITNESS_START["1k"];
+    const idStart = CLAIM_IDENTITY_WITNESS_START["1k"];
+    const normalizedClaimValues = jwtWitness.slice(claimStart, claimStart + maxClaims);
+    const claimIdentifierHashes = jwtWitness.slice(idStart, idStart + maxClaims);
 
     const deviceSignature = signDeviceNonce(
       VERIFIER_NONCE,
@@ -530,8 +539,18 @@ describe("Full Pipeline via SDK (Prepare + Show with Shared Blinds)", () => {
       data.devicePublicKey,
       {
         normalizedClaimValues,
+        claimIdentifierHashes,
         revocation: REVOCATION,
         issuer: ISSUER_MEMBERSHIP,
+        // Predicates must name a decoded attribute; the default (slot 0, no name) no longer verifies.
+        predicates: [
+          {
+            claimRef: birthdayIdx,
+            claimName: "roc_birthday",
+            op: PredicateOp.EQ,
+            rhs: { kind: "literal", value: normalizedClaimValues[birthdayIdx]! },
+          },
+        ],
       },
     );
 
@@ -551,11 +570,10 @@ describe("Full Pipeline via SDK (Prepare + Show with Shared Blinds)", () => {
     expect(showResult.output).toContain("Verification successful");
 
     // Step 8: Cross-circuit consistency: device key from JWT must match Show.
-    // JWT circuit (maxMatches=4): w[3] = KeyBindingX, w[4] = KeyBindingY.
-    // In Show, the verifier statement occupies the public prefix (w[1..=28]),
-    // so the device key sits at w[29] = deviceKeyX, w[30] = deviceKeyY.
-    expect(jwtWitness[3]).toBe(showWitness[29]); // KeyBindingX
-    expect(jwtWitness[4]).toBe(showWitness[30]); // KeyBindingY
+    // KeyBindingX/Y follow the claim identities in jwt_1k; deviceKeyX/Y are w[157..158] in show.
+    const keyBinding = idStart + maxClaims;
+    expect(jwtWitness[keyBinding]).toBe(showWitness[157]); // KeyBindingX
+    expect(jwtWitness[keyBinding + 1]).toBe(showWitness[158]); // KeyBindingY
 
     // Step 9: Expression evaluation result
     expect(typeof showWitness[1]).toBe("bigint"); // expressionResult
