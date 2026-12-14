@@ -5,8 +5,8 @@
 //! `tests/testdata/rs4096_response_sign.json` and
 //! `tests/testdata/test_ca_rs4096.der` (RS4096 path).
 //!
-//! All output is byte-stable for a given seed. The user cert's signature
-//! covers `DEFAULT_TBS`, matching main.rs:139.
+//! All output is byte-stable for a given seed. The user cert's signatures
+//! cover `DEFAULT_TBS` and `DEFAULT_CHALLENGE`, matching main.rs:139.
 //!
 //! Usage: `cargo run --example generate_fixtures`
 
@@ -32,7 +32,7 @@ use x509_cert::serial_number::SerialNumber;
 use x509_cert::spki::SubjectPublicKeyInfoOwned;
 use x509_cert::time::{Time, Validity};
 
-use ecdsa_spartan2::DEFAULT_TBS;
+use ecdsa_spartan2::{DEFAULT_CHALLENGE, DEFAULT_TBS};
 
 // Change only to rotate synthetic keys.
 const SEED_RS2048: [u8; 32] = [
@@ -73,7 +73,7 @@ fn main() -> Result<(), BoxErr> {
     let user2048_key = generate_rsa_key(SEED_RS2048, 1, 2048)?;
     let ca2048_cert = generate_ca_cert(&ca2048_key, CA_SERIAL_HEX)?;
     let user2048_cert = generate_user_cert(&user2048_key, &ca2048_key, &ca2048_cert, USER_SERIAL_HEX)?;
-    let sig2048 = sign_test_challenge(&user2048_key)?;
+    let sig2048 = sign_test_messages(&user2048_key)?;
 
     let ca2048_der = ca2048_cert.to_der()?;
     let user2048_der = user2048_cert.to_der()?;
@@ -89,7 +89,7 @@ fn main() -> Result<(), BoxErr> {
     let user4096_key = generate_rsa_key(SEED_RS4096, 1, 2048)?; // user stays 2048
     let ca4096_cert = generate_ca_cert(&ca4096_key, CA4096_SERIAL_HEX)?;
     let user4096_cert = generate_user_cert(&user4096_key, &ca4096_key, &ca4096_cert, USER4096_SERIAL_HEX)?;
-    let sig4096 = sign_test_challenge(&user4096_key)?;
+    let sig4096 = sign_test_messages(&user4096_key)?;
 
     let ca4096_der = ca4096_cert.to_der()?;
     let user4096_der = user4096_cert.to_der()?;
@@ -239,21 +239,27 @@ fn key_identifier(spki: &SubjectPublicKeyInfoOwned) -> Result<Vec<u8>, BoxErr> {
     Ok(digest[..20].to_vec())
 }
 
-fn sign_test_challenge(user_key: &RsaPrivateKey) -> Result<Vec<u8>, BoxErr> {
+fn sign_message(user_key: &RsaPrivateKey, msg: &[u8]) -> Result<Vec<u8>, BoxErr> {
     use rsa::signature::{SignatureEncoding as _, Signer as _};
     let signer = SigningKey::<Sha256>::new(user_key.clone());
-    let sig: rsa::pkcs1v15::Signature = signer.try_sign(DEFAULT_TBS)?;
+    let sig: rsa::pkcs1v15::Signature = signer.try_sign(msg)?;
     Ok(sig.to_vec())
 }
 
-fn write_response_sign(path: &str, user_der: &[u8], sig_bytes: &[u8]) -> Result<(), BoxErr> {
+/// The card's two signatures: over the app_id and over the session message.
+fn sign_test_messages(user_key: &RsaPrivateKey) -> Result<(Vec<u8>, Vec<u8>), BoxErr> {
+    Ok((sign_message(user_key, DEFAULT_TBS)?, sign_message(user_key, DEFAULT_CHALLENGE)?))
+}
+
+fn write_response_sign(path: &str, user_der: &[u8], sigs: &(Vec<u8>, Vec<u8>)) -> Result<(), BoxErr> {
     let payload = serde_json::json!({
         "cardSN":     "TEST000000000000",
         "certb64":    B64.encode(user_der),
         "func":       "sign",
         "last_error": 0,
         "ret_code":   0,
-        "signature":  B64.encode(sig_bytes),
+        "signature":  B64.encode(&sigs.0),
+        "challenge_signature": B64.encode(&sigs.1),
         "version":    "0.0.0"
     });
     std::fs::write(path, serde_json::to_string_pretty(&payload)?)?;
@@ -290,13 +296,14 @@ fn write_pkcs11info(path: &str, ca_der: &[u8], user_der: &[u8]) -> Result<(), Bo
     Ok(())
 }
 
-fn write_rs4096_response_sign(path: &str, user_der: &[u8], sig_bytes: &[u8]) -> Result<(), BoxErr> {
+fn write_rs4096_response_sign(path: &str, user_der: &[u8], sigs: &(Vec<u8>, Vec<u8>)) -> Result<(), BoxErr> {
     let payload = serde_json::json!({
         "error_code": "000",
         "error_message": "success",
         "result": {
             "hashed_id_num":   "0000000000000000000000000000000000000000000000000000000000000000",
-            "signed_response": B64.encode(sig_bytes),
+            "signed_response": B64.encode(&sigs.0),
+            "challenge_signed_response": B64.encode(&sigs.1),
             "idp_checksum":    "00000000",
             "cert":            B64.encode(user_der)
         }

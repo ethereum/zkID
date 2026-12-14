@@ -147,7 +147,7 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
     let (k_issuer, k_user) = if rs4096 { (34, 17) } else { (17, 17) };
     let max_cert_length = MAX_CERT_CHAIN_LENGTH;
 
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex, app_id_bytes, challenge) = if let Some(ref pin) = pin {
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex, app_id_bytes, challenge_bytes) = if let Some(ref pin) = pin {
         info!(server = %challenge_server, "Fetching challenge from verifier");
         let challenge_resp = ecdsa_spartan2::challenge_client::create_challenge(&challenge_server)
             .unwrap_or_else(|e| {
@@ -171,6 +171,18 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
             process::exit(1);
         }
 
+        let challenge_str = challenge_resp.challenge;
+        let challenge_bytes = challenge_str.as_bytes().to_vec();
+        if challenge_bytes.len() != APP_ID_LEN {
+            eprintln!(
+                "Verifier challenge is {} bytes, expected {} (got {:?})",
+                challenge_bytes.len(),
+                APP_ID_LEN,
+                challenge_str,
+            );
+            process::exit(1);
+        }
+
         info!(server = %hipki_server, "Fetching certificate chain from HiPKI");
         let pkcs11info = ecdsa_spartan2::hipki_client::fetch_pkcs11info(&hipki_server)
             .unwrap_or_else(|e| {
@@ -189,6 +201,16 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
                 eprintln!("Failed to sign via HiPKI: {}", e);
                 process::exit(1);
             });
+        info!(challenge = %challenge_str, "Signing challenge via HiPKI card");
+        let challenge_response = ecdsa_spartan2::hipki_client::sign_tbs(&hipki_server, &challenge_str, pin)
+            .unwrap_or_else(|e| {
+                eprintln!("Failed to sign challenge via HiPKI: {}", e);
+                process::exit(1);
+            });
+        if challenge_response.certb64 != sign_response.certb64 {
+            eprintln!("The card returned different certificates for the two signatures");
+            process::exit(1);
+        }
         let user_cert = CertChainCircuit::generate_user_cert_from_certb64(&sign_response.certb64)
             .unwrap_or_else(|e| {
                 eprintln!("Failed to parse user cert from card response: {}", e);
@@ -199,7 +221,7 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         );
 
         info!(
-            challenge = %challenge_resp.challenge,
+            challenge = %challenge_str,
             serial = %serial_hex,
             "Live input ready — save challenge for /link-verify"
         );
@@ -207,10 +229,11 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         (
             user_cert,
             sign_response.signature,
+            challenge_response.signature,
             issuer_cert,
             serial_hex,
             app_id_bytes,
-            challenge_resp.challenge,
+            challenge_bytes,
         )
     } else if rs4096 {
         let response_path = Path::new("tests/testdata/rs4096_response_sign.json");
@@ -225,13 +248,18 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         let serial_hex = serial_bytes_to_hex_trimmed(
             user_cert.tbs_certificate.serial_number.as_bytes(),
         );
+        let challenge_sig = serde_json::from_str::<serde_json::Value>(&response_str)
+            .ok()
+            .and_then(|v| v["result"]["challenge_signed_response"].as_str().map(String::from))
+            .expect("rs4096_response_sign.json has no result.challenge_signed_response — run `cargo run --example generate_fixtures`");
         (
             user_cert,
             response.result.signed_response,
+            challenge_sig,
             issuer_cert,
             serial_hex,
             ecdsa_spartan2::DEFAULT_TBS.to_vec(),
-            ecdsa_spartan2::DEFAULT_CHALLENGE.to_string(),
+            ecdsa_spartan2::DEFAULT_CHALLENGE.to_vec(),
         )
     } else {
         let response_path = Path::new("tests/testdata/response_sign_test.json");
@@ -250,13 +278,18 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         let serial_hex = serial_bytes_to_hex_trimmed(
             user_cert.tbs_certificate.serial_number.as_bytes(),
         );
+        let challenge_sig = serde_json::from_str::<serde_json::Value>(&response_str)
+            .ok()
+            .and_then(|v| v["challenge_signature"].as_str().map(String::from))
+            .expect("response_sign_test.json has no challenge_signature — run `cargo run --example generate_fixtures`");
         (
             user_cert,
             response.signature,
+            challenge_sig,
             issuer_cert,
             serial_hex,
             ecdsa_spartan2::DEFAULT_TBS.to_vec(),
-            ecdsa_spartan2::DEFAULT_CHALLENGE.to_string(),
+            ecdsa_spartan2::DEFAULT_CHALLENGE.to_vec(),
         )
     };
 
@@ -291,13 +324,14 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         &issuer_cert,
         &user_sig_b64,
         &app_id_bytes,
+        &challenge_bytes,
+        &challenge_sig_b64,
         &serial_hex,
         smt_inputs.as_ref(),
         k_issuer,
         k_user,
         max_cert_length,
         &pk_blind,
-        &challenge,
         &current_time,
     )
     .unwrap_or_else(|e| {
@@ -352,7 +386,7 @@ fn run_link_verify(command_args: &[String]) -> ! {
     let pk_commit_b = &ds_public_values[0];
     let nullifier = &ds_public_values[1];
     let app_id_packed = &ds_public_values[2];
-    let challenge = &ds_public_values[3];
+    let challenge_packed = &ds_public_values[3];
 
     use ff::PrimeField;
     use subtle::ConstantTimeEq;
@@ -371,7 +405,7 @@ fn run_link_verify(command_args: &[String]) -> ! {
             pk_commit = ?pk_commit_a,
             nullifier = ?nullifier,
             app_id = %app_id_hex,
-            challenge = ?challenge,
+            challenge = ?challenge_packed,
             "Link verification PASSED: pk_commit_A == pk_commit_B"
         );
         process::exit(0);

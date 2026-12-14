@@ -11,10 +11,10 @@ pub type Scalar = <E as Engine>::Scalar;
 /// Default TBS challenge used by test fixtures and CLI defaults.
 pub const DEFAULT_TBS: &[u8] = b"e775f2805fb993e05a208dbff15d1c1";
 
-/// Default per-session challenge field element for fixture / non-live runs;
-/// keeps committed input JSONs byte-deterministic. Live runs replace it with
-/// the verifier's value.
-pub const DEFAULT_CHALLENGE: &str = "1339673755198158349044581307228491536";
+/// Default 31-byte per-session message for fixture / non-live runs; keeps
+/// committed input JSONs byte-deterministic. Live runs replace it with the
+/// verifier's value.
+pub const DEFAULT_CHALLENGE: &[u8] = b"fixture-session-message-0123456";
 
 /// Default `currentTime` (`YYMMDDHHMMSS`, UTC) for fixture / non-live runs:
 /// 2026-11-14 15:59:59, inside the validity period of both bundled fixture

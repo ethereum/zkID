@@ -14,7 +14,7 @@ use ecdsa_spartan2::{
 const TEST_PK_BLIND: &str =
     "452312848583266388373324160190187140051835877600158453279131187530910662655";
 
-fn load_rs2048_fixtures() -> (x509_cert::Certificate, String, x509_cert::Certificate, String) {
+fn load_rs2048_fixtures() -> (x509_cert::Certificate, String, String, x509_cert::Certificate, String) {
     let response_str = std::fs::read_to_string("tests/testdata/response_sign_test.json")
         .expect("response_sign_test.json not found — run `cargo run --example generate_fixtures`");
     let response: CardSignResponse =
@@ -33,10 +33,16 @@ fn load_rs2048_fixtures() -> (x509_cert::Certificate, String, x509_cert::Certifi
     let serial_bytes = user_cert.tbs_certificate.serial_number.as_bytes();
     let serial_hex = hex::encode(serial_bytes);
 
-    (user_cert, response.signature, issuer_cert, serial_hex)
+    let challenge_sig = serde_json::from_str::<serde_json::Value>(&response_str).unwrap()
+        ["challenge_signature"]
+        .as_str()
+        .expect("response_sign_test.json has no challenge_signature — run `cargo run --example generate_fixtures`")
+        .to_string();
+
+    (user_cert, response.signature, challenge_sig, issuer_cert, serial_hex)
 }
 
-fn load_rs4096_fixtures() -> (x509_cert::Certificate, String, x509_cert::Certificate, String) {
+fn load_rs4096_fixtures() -> (x509_cert::Certificate, String, String, x509_cert::Certificate, String) {
     let issuer_cert = CertChainRs4096Circuit::fetch_cert_from_file("tests/testdata/test_ca_rs4096.der")
         .expect("test_ca_rs4096.der not found — run `cargo run --example generate_fixtures`");
 
@@ -51,25 +57,32 @@ fn load_rs4096_fixtures() -> (x509_cert::Certificate, String, x509_cert::Certifi
     let serial_bytes = user_cert.tbs_certificate.serial_number.as_bytes();
     let serial_hex = hex::encode(serial_bytes);
 
-    (user_cert, response.result.signed_response, issuer_cert, serial_hex)
+    let challenge_sig = serde_json::from_str::<serde_json::Value>(&response_str).unwrap()
+        ["result"]["challenge_signed_response"]
+        .as_str()
+        .expect("rs4096_response_sign.json has no result.challenge_signed_response — run `cargo run --example generate_fixtures`")
+        .to_string();
+
+    (user_cert, response.result.signed_response, challenge_sig, issuer_cert, serial_hex)
 }
 
 #[test]
 fn split_inputs_have_expected_structure() {
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
 
     let (cert_chain, user_sig) = generate_split_inputs(
         &user_cert,
         &issuer_cert,
         &user_sig_b64,
         DEFAULT_TBS,
+        DEFAULT_CHALLENGE,
+        &challenge_sig_b64,
         &serial_hex,
         None,
         17,
         17,
         MAX_CERT_CHAIN_LENGTH,
         TEST_PK_BLIND,
-        DEFAULT_CHALLENGE,
         DEFAULT_CURRENT_TIME,
     )
     .expect("generate_split_inputs failed");
@@ -98,7 +111,7 @@ fn split_inputs_have_expected_structure() {
 
     // user_sig JSON must have all expected keys; app_id_bytes is gone
     // (recovered in-circuit by packing tbs[0..31]).
-    for key in ["tbs", "userPkLimbs", "userRsaSignature", "pkBlind", "challenge"] {
+    for key in ["tbs", "userRsaSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
         assert!(
             user_sig.get(key).is_some(),
             "user_sig missing key: {key}"
@@ -108,10 +121,19 @@ fn split_inputs_have_expected_structure() {
         user_sig.get("app_id_bytes").is_none(),
         "user_sig should no longer expose app_id_bytes"
     );
+    let challenge_tbs: Vec<u8> = user_sig["challengeTbs"]
+        .as_array()
+        .expect("challengeTbs array")
+        .iter()
+        .map(|b| b.as_str().expect("byte string").parse().expect("byte"))
+        .collect();
+    assert_eq!(challenge_tbs.len(), 64, "challengeTbs is one SHA-256 block");
+    assert_eq!(&challenge_tbs[..31], DEFAULT_CHALLENGE, "challenge passthrough");
+    assert_eq!(challenge_tbs[31], 0x80, "SHA-256 padding marker");
     assert_eq!(
-        user_sig["challenge"].as_str().expect("challenge string"),
-        DEFAULT_CHALLENGE,
-        "challenge passthrough"
+        user_sig["challengeSignature"].as_array().unwrap().len(),
+        17,
+        "challengeSignature limb count"
     );
 
     // Array dimensions
@@ -149,7 +171,7 @@ fn split_inputs_have_expected_structure() {
 
 #[test]
 fn split_inputs_reject_wrong_length_app_id() {
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
     let too_short: &[u8] = b"only30bytesnotthirtyonebytesss";
     assert_eq!(too_short.len(), 30);
     let result = generate_split_inputs(
@@ -157,34 +179,59 @@ fn split_inputs_reject_wrong_length_app_id() {
         &issuer_cert,
         &user_sig_b64,
         too_short,
+        DEFAULT_CHALLENGE,
+        &challenge_sig_b64,
         &serial_hex,
         None,
         17,
         17,
         MAX_CERT_CHAIN_LENGTH,
         TEST_PK_BLIND,
-        DEFAULT_CHALLENGE,
         DEFAULT_CURRENT_TIME,
     );
     assert!(result.is_err(), "30-byte app_id should be rejected");
 }
 
 #[test]
-fn split_inputs_share_pk_blind() {
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
-
-    let (cert_chain, user_sig) = generate_split_inputs(
+fn split_inputs_reject_wrong_length_challenge() {
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
+    let too_long: &[u8] = b"a-session-message-of-32-bytes-xx";
+    assert_eq!(too_long.len(), 32);
+    let result = generate_split_inputs(
         &user_cert,
         &issuer_cert,
         &user_sig_b64,
         DEFAULT_TBS,
+        too_long,
+        &challenge_sig_b64,
         &serial_hex,
         None,
         17,
         17,
         MAX_CERT_CHAIN_LENGTH,
         TEST_PK_BLIND,
+        DEFAULT_CURRENT_TIME,
+    );
+    assert!(result.is_err(), "32-byte challenge should be rejected");
+}
+
+#[test]
+fn split_inputs_share_pk_blind() {
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs2048_fixtures();
+
+    let (cert_chain, user_sig) = generate_split_inputs(
+        &user_cert,
+        &issuer_cert,
+        &user_sig_b64,
+        DEFAULT_TBS,
         DEFAULT_CHALLENGE,
+        &challenge_sig_b64,
+        &serial_hex,
+        None,
+        17,
+        17,
+        MAX_CERT_CHAIN_LENGTH,
+        TEST_PK_BLIND,
         DEFAULT_CURRENT_TIME,
     )
     .expect("generate_split_inputs failed");
@@ -199,20 +246,21 @@ fn split_inputs_share_pk_blind() {
 
 #[test]
 fn split_inputs_rs4096_have_expected_structure() {
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex) = load_rs4096_fixtures();
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs4096_fixtures();
 
     let (cert_chain, user_sig) = generate_split_inputs(
         &user_cert,
         &issuer_cert,
         &user_sig_b64,
         DEFAULT_TBS,
+        DEFAULT_CHALLENGE,
+        &challenge_sig_b64,
         &serial_hex,
         None,
         34,
         17,
         MAX_CERT_CHAIN_LENGTH,
         TEST_PK_BLIND,
-        DEFAULT_CHALLENGE,
         DEFAULT_CURRENT_TIME,
     )
     .expect("generate_split_inputs failed for RS4096");
@@ -240,7 +288,7 @@ fn split_inputs_rs4096_have_expected_structure() {
     }
 
     // user_sig JSON must have all expected keys
-    for key in ["tbs", "userPkLimbs", "userRsaSignature", "pkBlind", "challenge"] {
+    for key in ["tbs", "userRsaSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
         assert!(
             user_sig.get(key).is_some(),
             "user_sig (RS4096) missing key: {key}"
@@ -291,20 +339,21 @@ fn split_inputs_rs4096_have_expected_structure() {
 
 #[test]
 fn split_inputs_rs4096_share_pk_blind() {
-    let (user_cert, user_sig_b64, issuer_cert, serial_hex) = load_rs4096_fixtures();
+    let (user_cert, user_sig_b64, challenge_sig_b64, issuer_cert, serial_hex) = load_rs4096_fixtures();
 
     let (cert_chain, user_sig) = generate_split_inputs(
         &user_cert,
         &issuer_cert,
         &user_sig_b64,
         DEFAULT_TBS,
+        DEFAULT_CHALLENGE,
+        &challenge_sig_b64,
         &serial_hex,
         None,
         34,
         17,
         MAX_CERT_CHAIN_LENGTH,
         TEST_PK_BLIND,
-        DEFAULT_CHALLENGE,
         DEFAULT_CURRENT_TIME,
     )
     .expect("generate_split_inputs failed for RS4096");

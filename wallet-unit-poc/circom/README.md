@@ -40,7 +40,7 @@ memory-heavy.
 - `circuits/main/` — top-level circuit entry points (one file per build target)
 - `circuits/rs256.circom` — RS256 cert verification and shared templates
 - `circuits/certChain.circom` — CertChain circuit (Circuit A: cert chain + revocation + pkCommit)
-- `circuits/userSig.circom` — UserSig circuit (Circuit B: user signature + pkCommit)
+- `circuits/userSig.circom` — UserSig circuit (Circuit B: app_id signature + session-message signature + pkCommit)
 - `circuits/components/` — reusable templates: SMT non-membership, Poseidon over P256
 - `circuits/utils/utils.circom` — DER-level cert helpers (TBS / serial extraction, modulus extraction, byte packing, Poseidon-over-bytes)
 
@@ -52,12 +52,12 @@ Witness order (after the implicit constant-1 wire):
 |----------------------|---------|---------------------------------------------------------------------|
 | `certChainRS2048`  | 20      | `[pkCommit, issuerRsaModulus[17], smtRoot, currentTime]`            |
 | `certChainRS4096`  | 37      | `[pkCommit, issuerRsaModulus[34], smtRoot, currentTime]`            |
-| `userSigRS2048`  |  4      | `[pkCommit, nullifier, appIdPacked, challenge]`                     |
+| `userSigRS2048`  |  4      | `[pkCommit, nullifier, appIdPacked, challengePacked]`               |
 
 `appIdPacked` is `tbs[0..31]` packed little-endian into one field element;
 the verifier matches it against the configured `APP_ID` after the same
-packing. `challenge` is the verifier-issued per-session field element bound
-via a Semaphore-style dummy square (`challengeSquared <== challenge * challenge`).
+packing. `challengePacked` is the verifier's 31-byte per-session message,
+packed the same way; the verifier matches it against the message it issued.
 
 ## See also
 

@@ -79,7 +79,7 @@ impl RsaKeySize for UserSigRsa2048 {
     const RSA_K: usize = 17;
     const CIRCUIT_NAME: &'static str = "user_sig_rs2048";
     const BUILD_NAME: &'static str = "userSigRS2048";
-    // pk_commit, nullifier, app_id_packed, challenge.
+    // pk_commit, nullifier, app_id_packed, challenge_packed.
     const NUM_PUBLIC: usize = 4;
     const PROVING_KEY: &'static str = "user_sig_rs2048_proving.key";
     const VERIFYING_KEY: &'static str = "user_sig_rs2048_verifying.key";

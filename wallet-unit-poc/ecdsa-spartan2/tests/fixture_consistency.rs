@@ -1,7 +1,7 @@
 //! Asserts the bundled fixture's signature is a valid PKCS#1 v1.5 signature
 //! over `SHA-256(DEFAULT_TBS)`.
 
-use ecdsa_spartan2::DEFAULT_TBS;
+use ecdsa_spartan2::{DEFAULT_CHALLENGE, DEFAULT_TBS};
 
 #[test]
 fn fixture_signature_matches_default_tbs() {
@@ -46,6 +46,16 @@ fn fixture_signature_matches_default_tbs() {
 
     verifying_key.verify(DEFAULT_TBS, &signature).expect(
         "Fixture signature does not match SHA-256(DEFAULT_TBS). \
+         Regenerate with: cargo run --example generate_fixtures",
+    );
+
+    let challenge_sig_bytes = B64
+        .decode(response["challenge_signature"].as_str().expect("missing challenge_signature field"))
+        .expect("challenge_signature base64 decode failed");
+    let challenge_signature =
+        Signature::try_from(challenge_sig_bytes.as_slice()).expect("signature format invalid");
+    verifying_key.verify(DEFAULT_CHALLENGE, &challenge_signature).expect(
+        "Fixture challenge_signature does not match SHA-256(DEFAULT_CHALLENGE). \
          Regenerate with: cargo run --example generate_fixtures",
     );
 }
@@ -94,6 +104,18 @@ fn fixture_rs4096_signature_matches_default_tbs() {
         "RS4096 fixture signature does not match SHA-256(DEFAULT_TBS). \
          Regenerate with: cargo run --example generate_fixtures",
     );
+
+    let challenge_sig_b64 = response["result"]["challenge_signed_response"]
+        .as_str()
+        .expect("missing result.challenge_signed_response");
+    let challenge_sig_bytes =
+        B64.decode(challenge_sig_b64).expect("challenge signature base64 decode failed");
+    let challenge_signature =
+        Signature::try_from(challenge_sig_bytes.as_slice()).expect("signature format invalid");
+    verifying_key.verify(DEFAULT_CHALLENGE, &challenge_signature).expect(
+        "RS4096 fixture challenge signature does not match SHA-256(DEFAULT_CHALLENGE). \
+         Regenerate with: cargo run --example generate_fixtures",
+    );
 }
 
 #[test]
@@ -105,8 +127,10 @@ fn fixture_user_sig_input_is_valid_json() {
 
     for key in [
         "tbs",
-        "userPkLimbs",
         "userRsaSignature",
+        "challengeTbs",
+        "challengeSignature",
+        "userPkLimbs",
         "pkBlind",
     ] {
         assert!(
