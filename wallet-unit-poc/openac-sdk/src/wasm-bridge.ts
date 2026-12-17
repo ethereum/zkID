@@ -55,7 +55,7 @@ const KEY_SHA256: Record<string, string> = {
 
 async function verifyKeyDigest(
   filename: string,
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   url: string,
 ): Promise<void> {
   const expected = KEY_SHA256[filename];

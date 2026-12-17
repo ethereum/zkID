@@ -18,6 +18,14 @@ import { sha256 } from "@noble/hashes/sha2";
 import { Credential } from "../../openac-sdk/src/credential.js";
 import { WasmBridge } from "../../openac-sdk/src/wasm-bridge.js";
 import type { VcSize } from "../../openac-sdk/src/wasm-bridge.js";
+import {
+  compilePredicateExpression,
+  type CompiledPredicates,
+} from "../../openac-sdk/src/predicates.js";
+import {
+  CLAIM_VALUES_WITNESS_START,
+  CLAIM_IDENTITY_WITNESS_START,
+} from "../../openac-sdk/src/sizing.js";
 import wasmUrl from "../../openac-sdk/wasm/pkg/openac_wasm_bg.wasm?url";
 import { buildJwtCircuitInputs } from "../../openac-sdk/src/inputs/jwt-input-builder.js";
 import {
@@ -43,6 +51,13 @@ const JWT_PARAMS_1K: JwtCircuitParams = {
   maxMatches: 4,
   maxSubstringLength: 50,
   maxClaimLength: 128,
+};
+
+// Over 18 on 2025-01-01.
+const AGE_PREDICATE = {
+  claim: "roc_birthday",
+  op: "<=" as const,
+  value: new Date("2007-01-01"),
 };
 
 // ---------------------------------------------------------------------------
@@ -71,7 +86,9 @@ export interface PrecomputeResult {
   prepareWitness: Uint8Array;
   jwtWitness: bigint[];
   credential: Credential;
-  birthdayClaimIndex: number;
+  compiled: CompiledPredicates;
+  normalizedClaimValues: bigint[];
+  claimIdentifierHashes: bigint[];
   logs: StepLog[];
   totalMs: number;
 }
@@ -347,24 +364,19 @@ export async function precompute(
   onProgress?.("Parsing credential...");
   let t = performance.now();
   const credential = Credential.parse(data.jwt, data.disclosures);
-  const birthdayIdx = credential.findBirthdayClaim()!;
   logs.push({ label: "Parse credential", durationMs: performance.now() - t });
 
   // Build JWT circuit inputs
   onProgress?.("Building JWT circuit inputs...");
   t = performance.now();
-  const decodeFlags = data.claims.map((c) =>
-    c.key === "roc_birthday" ? 1 : 0
-  );
-  const additionalMatches = credential.disclosureHashes;
-
+  const compiled = compilePredicateExpression(AGE_PREDICATE, credential.claims);
   const jwtInputs = buildJwtCircuitInputs(
     credential,
     data.issuerPublicKey,
     JWT_PARAMS_1K,
-    additionalMatches,
-    decodeFlags,
-    birthdayIdx
+    credential.disclosureHashes,
+    compiled.decodeFlags,
+    compiled.claimFormats
   );
   logs.push({
     label: "Build JWT circuit inputs",
@@ -391,12 +403,17 @@ export async function precompute(
   t = performance.now();
   const prepareResult = await bridge.precomputeFromWitness(
     keys.preparePk,
-    jwtWitnessWtns
+    jwtWitnessWtns,
+    "1k"
   );
   logs.push({
     label: "Prove Prepare circuit",
     durationMs: performance.now() - t,
   });
+
+  const maxClaims = JWT_PARAMS_1K.maxMatches - 2;
+  const claimStart = CLAIM_VALUES_WITNESS_START["1k"];
+  const idStart = CLAIM_IDENTITY_WITNESS_START["1k"];
 
   const result: PrecomputeResult = {
     prepareProof: prepareResult.proof,
@@ -404,7 +421,9 @@ export async function precompute(
     prepareWitness: prepareResult.witness,
     jwtWitness,
     credential,
-    birthdayClaimIndex: birthdayIdx,
+    compiled,
+    normalizedClaimValues: jwtWitness.slice(claimStart, claimStart + maxClaims),
+    claimIdentifierHashes: jwtWitness.slice(idStart, idStart + maxClaims),
     logs,
     totalMs: performance.now() - t0,
   };
@@ -446,14 +465,17 @@ export async function present(
   // Build Show circuit inputs
   onProgress?.("Building Show circuit inputs...");
   t = performance.now();
-  const birthdayClaim = data.disclosures[precomp.birthdayClaimIndex]!;
   const showInputs = buildShowCircuitInputs(
     DEFAULT_SHOW_PARAMS,
     VERIFIER_NONCE,
     deviceSignature,
     data.devicePublicKey,
-    birthdayClaim,
-    { year: 2025, month: 1, day: 1 }
+    {
+      normalizedClaimValues: precomp.normalizedClaimValues,
+      claimIdentifierHashes: precomp.claimIdentifierHashes,
+      predicates: precomp.compiled.predicates,
+      logicExpression: precomp.compiled.logicExpression,
+    }
   );
   logs.push({
     label: "Build Show circuit inputs",
@@ -503,17 +525,7 @@ export async function present(
     durationMs: performance.now() - t,
   });
 
-  // Cross-circuit consistency check (same as e2e test steps 8-9)
-  const jwtWitness = precomp.jwtWitness;
-  const keyBindingXMatch = jwtWitness[97] === showWitness[2]; // KeyBindingX
-  const keyBindingYMatch = jwtWitness[98] === showWitness[3]; // KeyBindingY
-  const ageAbove18 = showWitness[1] === 1n;
-
-  if (!keyBindingXMatch || !keyBindingYMatch) {
-    console.warn(
-      "Cross-circuit key binding mismatch — device keys do not match"
-    );
-  }
+  const ageAbove18 = showWitness[1] === 1n; // expressionResult
 
   const result: PresentResult = {
     prepareProof: presentResult.prepareProof,
