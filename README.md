@@ -22,6 +22,8 @@ OpenAC is designed to remove that link while leaving issuance as it is. The hold
 
 The paper is "OpenAC: Open Design for Transparent and Lightweight Anonymous Credentials", on [ePrint as 2026/251](https://eprint.iacr.org/2026/251). The source of its first version is in [`paper/`](./paper).
 
+A follow-up paper, "OpenAC+: Generalized Predicates, Issuer Hiding and Revocation for Transparent Anonymous Credentials", is on [ePrint as 2026/3256](https://eprint.iacr.org/2026/3256). It extends OpenAC with generalized predicates, issuer hiding and revocation.
+
 ## How OpenAC works
 
 A presentation is two proofs that are tied together.
@@ -95,8 +97,9 @@ Each component has its own README with build steps. The order matters:
 
 ## Resources
 
-- The paper: [OpenAC on ePrint (2026/251)](https://eprint.iacr.org/2026/251)
-- The protocol specification: [`specs/1-openac/`](./specs/1-openac)
+- OpenAC paper: [OpenAC on ePrint (2026/251)](https://eprint.iacr.org/2026/251)
+- OpenAC+ paper: [OpenAC+ on ePrint (2026/3256)](https://eprint.iacr.org/2026/3256)
+- Protocol specification: [`specs/1-openac/`](./specs/1-openac)
 - General resources about our work, for governments and public institutions: [publicsector.ethereum.foundation/resources](https://publicsector.ethereum.foundation/resources/)
 
 ## Security
