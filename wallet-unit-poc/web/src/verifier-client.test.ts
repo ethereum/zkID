@@ -10,7 +10,7 @@ describe("verifier-client", () => {
 
   it("POSTs /challenge and returns the parsed body", async () => {
     const payload = {
-      challenge: "215078321887317284868454961554019057364",
+      challenge: "zkid-s:fixtureSessionMessage012",
       app_id: "deadbeefcafebabe1234567890abcde",
       expires_at: "2026-04-20T12:00:00Z",
     };
@@ -58,6 +58,21 @@ describe("verifier-client", () => {
         ),
     ) as typeof fetch;
     await expect(createChallenge()).rejects.toThrow(/app_id must be 31/);
+  });
+
+  it.each([
+    ["an untagged session message", "a".repeat(31), "deadbeefcafebabe1234567890abcde", /24 base64url/],
+    ["an app_id as the session message", "deadbeefcafebabe1234567890abcde", "deadbeefcafebabe1234567890abcde", /24 base64url/],
+    ["a tagged app_id", "zkid-s:fixtureSessionMessage012", "zkid-s:someOtherSessionMessage0", /must not start with/],
+  ])("throws when /challenge returns %s", async (_name, challenge, app_id, error) => {
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ challenge, app_id, expires_at: "2026-04-20T12:00:00Z" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    ) as typeof fetch;
+    await expect(createChallenge()).rejects.toThrow(error);
   });
 
   it("base64-encodes proofs and POSTs only the proof envelope to /link-verify", async () => {

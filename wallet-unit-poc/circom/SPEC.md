@@ -57,7 +57,8 @@ function of `(card, message)` only).
    little-endian into one field element; the verifier unpacks it and
    byte-compares it against the issued challenge's `app_id`.
 2. **Session-message signature** — `userPkLimbs` verifies `challengeSignature`
-   over `challengeTbs`, a message the verifier issues for this session. It
+   over `challengeTbs`, a message the verifier issues for this session (see
+   §"Session message format"). It
    shows the card was present for this session, so a precomputed proof cannot
    be replayed against another one. `challengePacked` is the message packed
    little-endian. This replaces the former `challenge` public input and its
@@ -71,10 +72,24 @@ function of `(card, message)` only).
    private key.
 
 The verifier MUST check that `appIdPacked` is its own app id and that
-`challengePacked` is the message it issued for this session, and MUST NOT issue
-a session message equal to an app id: the app-id signature is the same for
-every session, so it would then pass as a session signature. The circuit does
-not constrain the kind of either message.
+`challengePacked` is the message it issued for this session.
+
+#### Session message format
+
+The 31 bytes of a session message are ASCII: the tag `zkid-s:` followed by 24
+base64url characters that encode 18 fresh random bytes.
+
+- The verifier MUST issue session messages in this format, with new random
+  bytes for every session.
+- An app id MUST NOT begin with `zkid-s:`.
+- A client SHOULD refuse to sign a session message that does not have this
+  format.
+
+The tag separates the two kinds of message. The app-id signature is the same
+for every session, so if a session message could equal an app id, that
+signature would pass as a session signature. The circuit does not check the
+tag or the kind of either message: these are requirements on the verifier and
+the client.
 
 Cost (compiled, `secq256r1`): about 442,000 constraints, padded size 2^19.
 The previous single-signature circuit with the dummy square was about 225,000

@@ -62,6 +62,28 @@ export type ResultState =
 
 export const result = atom<ResultState>({ kind: "idle" });
 
+/** Set while the pipeline waits for the click that signs the session message. */
+export const signClick = atom<(() => void) | null>(null);
+
+/** Resolve on the user's next sign click. `window.open` must follow without
+ *  further awaits on I/O so that click still counts as user activation. */
+export function awaitSignClick(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const aborted = () => new DOMException("aborted", "AbortError");
+    if (signal?.aborted) return reject(aborted());
+    const onAbort = () => {
+      signClick.set(null);
+      reject(aborted());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    signClick.set(() => {
+      signal?.removeEventListener("abort", onAbort);
+      signClick.set(null);
+      resolve();
+    });
+  });
+}
+
 const stepStartedAt: Partial<Record<Step, number>> = {};
 
 export function markInProgress(step: Step, label?: string): void {
@@ -181,4 +203,5 @@ export function resetUi(): void {
     delete stepStartedAt[step];
   }
   result.set({ kind: "idle" });
+  signClick.set(null);
 }

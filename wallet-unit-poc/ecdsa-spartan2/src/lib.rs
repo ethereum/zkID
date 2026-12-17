@@ -14,7 +14,7 @@ pub const DEFAULT_TBS: &[u8] = b"e775f2805fb993e05a208dbff15d1c1";
 /// Default 31-byte per-session message for fixture / non-live runs; keeps
 /// committed input JSONs byte-deterministic. Live runs replace it with the
 /// verifier's value.
-pub const DEFAULT_CHALLENGE: &[u8] = b"fixture-session-message-0123456";
+pub const DEFAULT_CHALLENGE: &[u8] = b"zkid-s:fixtureSessionMessage012";
 
 /// Default `currentTime` (`YYMMDDHHMMSS`, UTC) for fixture / non-live runs:
 /// 2026-11-14 15:59:59, inside the validity period of both bundled fixture

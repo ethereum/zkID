@@ -26,9 +26,10 @@ export interface BuildInputsParams {
    *  and the user-sig circuit consumes as `app_id_bytes`. */
   appIdBytes: Uint8Array;
   smtInputs: SmtCircuitInputs | null;
-  /** Verifier-issued per-session field element (decimal string), bound into
-   *  the user-sig proof via a Semaphore-style dummy square. */
-  challenge: string;
+  /** 31-byte per-session message from the verifier. */
+  challengeBytes: Uint8Array;
+  /** The card's PKCS#1 v1.5 signature over `challengeBytes`, base64. */
+  challengeSignatureB64: string;
 }
 
 export interface SplitInputs {
@@ -67,17 +68,19 @@ export async function buildInputs(
   params: BuildInputsParams,
 ): Promise<SplitInputs> {
   await ensureWasm();
-  const { card, userSignatureB64, appIdBytes, smtInputs, challenge } = params;
+  const { card, userSignatureB64, appIdBytes, smtInputs } = params;
+  const { challengeBytes, challengeSignatureB64 } = params;
   const out = build_split_inputs(
     card.userCertDer,
     card.issuerCertDer,
     userSignatureB64,
     appIdBytes,
+    challengeBytes,
+    challengeSignatureB64,
     card.serialHex,
     smtInputs,
     card.kIssuer,
     17,
-    challenge,
     currentTimeUtc(),
   ) as { cert_chain: unknown; user_sig: unknown };
   return {
