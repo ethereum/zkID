@@ -110,8 +110,8 @@ fn split_inputs_have_expected_structure() {
     }
 
     // user_sig JSON must have all expected keys; app_id_bytes is gone
-    // (recovered in-circuit by packing tbs[0..31]).
-    for key in ["tbs", "userRsaSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
+    // (recovered in-circuit by packing appIdTbs[0..31]).
+    for key in ["appIdTbs", "appIdSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
         assert!(
             user_sig.get(key).is_some(),
             "user_sig missing key: {key}"
@@ -153,9 +153,9 @@ fn split_inputs_have_expected_structure() {
         "smtSiblings length (smtDepth=128)"
     );
     assert_eq!(
-        user_sig["tbs"].as_array().unwrap().len(),
+        user_sig["appIdTbs"].as_array().unwrap().len(),
         64,
-        "tbs length (maxMessageLength=64)"
+        "appIdTbs length (maxMessageLength=64)"
     );
     assert_eq!(
         user_sig["userPkLimbs"].as_array().unwrap().len(),
@@ -163,9 +163,9 @@ fn split_inputs_have_expected_structure() {
         "userPkLimbs length (kUser=17)"
     );
     assert_eq!(
-        user_sig["userRsaSignature"].as_array().unwrap().len(),
+        user_sig["appIdSignature"].as_array().unwrap().len(),
         17,
-        "userRsaSignature length (kUser=17)"
+        "appIdSignature length (kUser=17)"
     );
 }
 
@@ -288,7 +288,7 @@ fn split_inputs_rs4096_have_expected_structure() {
     }
 
     // user_sig JSON must have all expected keys
-    for key in ["tbs", "userRsaSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
+    for key in ["appIdTbs", "appIdSignature", "challengeTbs", "challengeSignature", "userPkLimbs", "pkBlind"] {
         assert!(
             user_sig.get(key).is_some(),
             "user_sig (RS4096) missing key: {key}"
@@ -321,9 +321,9 @@ fn split_inputs_rs4096_have_expected_structure() {
         "smtSiblings length (smtDepth=128)"
     );
     assert_eq!(
-        user_sig["tbs"].as_array().unwrap().len(),
+        user_sig["appIdTbs"].as_array().unwrap().len(),
         64,
-        "tbs length (maxMessageLength=64)"
+        "appIdTbs length (maxMessageLength=64)"
     );
     assert_eq!(
         user_sig["userPkLimbs"].as_array().unwrap().len(),
@@ -331,9 +331,9 @@ fn split_inputs_rs4096_have_expected_structure() {
         "userPkLimbs length (kUser=17, always RSA-2048)"
     );
     assert_eq!(
-        user_sig["userRsaSignature"].as_array().unwrap().len(),
+        user_sig["appIdSignature"].as_array().unwrap().len(),
         17,
-        "userRsaSignature length (kUser=17)"
+        "appIdSignature length (kUser=17)"
     );
 }
 

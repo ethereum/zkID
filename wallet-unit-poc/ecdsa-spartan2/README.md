@@ -8,7 +8,7 @@ Two linked circuits prove certificate ownership without revealing personal data:
 
 Proofs are bound via `pk_commit = ChunkedPoseidonP256(user_pk_limbs ‖ pk_blind)` — computed identically in both circuits so the verifier can check `pk_commit_A == pk_commit_B`. `pk_blind` is a per-session 248-bit uniform sample; see [`circom/SPEC.md`](../circom/SPEC.md#why-per-session-randomness-for-pk_blind) for the threat model.
 
-Circuit B also emits `nullifier = ChunkedPoseidonP256(user_rsa_signature)`, which is deterministic per `(card, app_id)` and unforgeable without the card's private key. The card also signs a 31-byte per-session `challenge` message from the verifier's `/challenge` endpoint, and Circuit B checks that second signature against the same key, so a precomputed proof cannot be replayed against a different session.
+Circuit B also emits `nullifier = ChunkedPoseidonP256(app_id_signature)`, which is deterministic per `(card, app_id)` and unforgeable without the card's private key. The card also signs a 31-byte per-session `challenge` message from the verifier's `/challenge` endpoint, and Circuit B checks that second signature against the same key, so a precomputed proof cannot be replayed against a different session.
 
 User-sig public-output layout: `[pk_commit, nullifier, app_id_packed, challenge_packed]` (4 signals). `app_id_packed` and `challenge_packed` are the two signed 31-byte messages, each packed little-endian into one field element; the verifier matches them against the configured `APP_ID` and the message it issued for the session.
 

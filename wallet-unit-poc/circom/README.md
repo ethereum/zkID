@@ -54,7 +54,7 @@ Witness order (after the implicit constant-1 wire):
 | `certChainRS4096`  | 37      | `[pkCommit, issuerRsaModulus[34], smtRoot, currentTime]`            |
 | `userSigRS2048`  |  4      | `[pkCommit, nullifier, appIdPacked, challengePacked]`               |
 
-`appIdPacked` is `tbs[0..31]` packed little-endian into one field element;
+`appIdPacked` is `appIdTbs[0..31]` packed little-endian into one field element;
 the verifier matches it against the configured `APP_ID` after the same
 packing. `challengePacked` is the verifier's 31-byte per-session message,
 packed the same way; the verifier matches it against the message it issued.

@@ -50,8 +50,8 @@ template Verify31ByteSignature(n, k) {
 /// @param n  RSA limb bits (e.g. 121)
 /// @param k  RSA limb count (17 for 2048-bit)
 template UserSigRSA256(n, k) {
-    signal input tbs[64];
-    signal input userRsaSignature[k];
+    signal input appIdTbs[64];
+    signal input appIdSignature[k];
 
     signal input challengeTbs[64];
     signal input challengeSignature[k];
@@ -66,7 +66,7 @@ template UserSigRSA256(n, k) {
     signal output appIdPacked;
     signal output challengePacked;
 
-    appIdPacked <== Verify31ByteSignature(n, k)(tbs, userPkLimbs, userRsaSignature);
+    appIdPacked <== Verify31ByteSignature(n, k)(appIdTbs, userPkLimbs, appIdSignature);
     challengePacked <== Verify31ByteSignature(n, k)(challengeTbs, userPkLimbs, challengeSignature);
 
     component pkHash = ChunkedPoseidonP256(k + 1);
@@ -76,10 +76,11 @@ template UserSigRSA256(n, k) {
     pkHash.inputs[k] <== pkBlind;
     pkCommit <== pkHash.out;
 
-    // Over the app_id signature only, so it matches UserSigRSA256's nullifier.
+    // Only the app_id signature, so the same card and app_id always give the
+    // same nullifier.
     component nullifierHash = ChunkedPoseidonP256(k);
     for (var i = 0; i < k; i++) {
-        nullifierHash.inputs[i] <== userRsaSignature[i];
+        nullifierHash.inputs[i] <== appIdSignature[i];
     }
     nullifier <== nullifierHash.out;
 }

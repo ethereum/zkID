@@ -15,7 +15,7 @@ use x509_cert::Certificate;
 
 const RSA_N: usize = 121;
 pub const MAX_CERT_CHAIN_LENGTH: usize = 1536;
-/// UserSig `tbs` length: each SHA-256-padded 31-byte message is one 64-byte block.
+/// UserSig message block length: each SHA-256-padded 31-byte message is one 64-byte block.
 const MAX_MESSAGE_LENGTH: usize = 64;
 const SMT_DEPTH: usize = 128;
 pub const APP_ID_LEN: usize = 31;
@@ -85,7 +85,7 @@ pub fn generate_split_inputs(
         let bytes = base64::engine::general_purpose::STANDARD.decode(sig_b64)?;
         Ok(bigint_to_chunks(&BigUint::from_bytes_be(&bytes), k_user, RSA_N))
     };
-    let user_rsa_signature = sig_limbs(user_signature_b64)?;
+    let app_id_signature = sig_limbs(user_signature_b64)?;
     let challenge_signature = sig_limbs(challenge_signature_b64)?;
 
     let padded_block = |msg: &[u8]| -> Vec<String> {
@@ -94,7 +94,7 @@ pub fn generate_split_inputs(
             .map(|b| b.to_string())
             .collect()
     };
-    let tbs_padded = padded_block(app_id_bytes);
+    let app_id_tbs_padded = padded_block(app_id_bytes);
     let challenge_tbs_padded = padded_block(challenge_bytes);
     let issuer_tbs_padded: Vec<String> =
         sha256_pad(&user_cert_tbs_der, max_cert_length)
@@ -127,8 +127,8 @@ pub fn generate_split_inputs(
     });
 
     let user_sig_json = serde_json::json!({
-        "tbs": tbs_padded,
-        "userRsaSignature": user_rsa_signature,
+        "appIdTbs": app_id_tbs_padded,
+        "appIdSignature": app_id_signature,
         "challengeTbs": challenge_tbs_padded,
         "challengeSignature": challenge_signature,
         "userPkLimbs": user_pk_limbs,

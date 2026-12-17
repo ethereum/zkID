@@ -126,8 +126,8 @@ fn fixture_user_sig_input_is_valid_json() {
         serde_json::from_str(&input_str).expect("invalid JSON in user_sig input");
 
     for key in [
-        "tbs",
-        "userRsaSignature",
+        "appIdTbs",
+        "appIdSignature",
         "challengeTbs",
         "challengeSignature",
         "userPkLimbs",
@@ -140,9 +140,9 @@ fn fixture_user_sig_input_is_valid_json() {
     }
 
     assert_eq!(
-        input["tbs"].as_array().unwrap().len(),
+        input["appIdTbs"].as_array().unwrap().len(),
         64,
-        "tbs array must have maxMessageLength=64 elements"
+        "appIdTbs array must have maxMessageLength=64 elements"
     );
     assert_eq!(
         input["userPkLimbs"].as_array().unwrap().len(),
@@ -150,9 +150,9 @@ fn fixture_user_sig_input_is_valid_json() {
         "userPkLimbs must have k=17 limbs for RSA-2048"
     );
     assert_eq!(
-        input["userRsaSignature"].as_array().unwrap().len(),
+        input["appIdSignature"].as_array().unwrap().len(),
         17,
-        "userRsaSignature must have k=17 limbs for RSA-2048"
+        "appIdSignature must have k=17 limbs for RSA-2048"
     );
 }
 

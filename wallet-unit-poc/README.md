@@ -6,7 +6,7 @@ the relying-party `app_id`, the prover emits two Spartan2 proofs that together
 attest to (a) a valid cert chain to a known issuer, (b) non-revocation of the
 user cert against an SMT root, and (c) possession of the user private key —
 without revealing personal data from the cert. The `nullifier` is
-`Poseidon(user_rsa_signature)`: deterministic per `(card, app_id)`, and
+`Poseidon(app_id_signature)`: deterministic per `(card, app_id)`, and
 unforgeable without the card's private key. The card also signs a 31-byte
 per-session `challenge` message from the verifier; the user-sig proof checks
 that second signature against the same key, so a precomputed proof cannot be

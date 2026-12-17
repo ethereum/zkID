@@ -59,8 +59,8 @@ describe("UserSigRSA256 (rs2048)", function () {
     card = makeCard();
     other = makeCard();
     input = {
-      tbs: block(APP_ID),
-      userRsaSignature: sign(APP_ID, card.privateKey),
+      appIdTbs: block(APP_ID),
+      appIdSignature: sign(APP_ID, card.privateKey),
       challengeTbs: block(CHALLENGE),
       challengeSignature: sign(CHALLENGE, card.privateKey),
       userPkLimbs: card.userPkLimbs,
@@ -103,11 +103,11 @@ describe("UserSigRSA256 (rs2048)", function () {
   });
 
   it("rejects an app_id signature over another message", async function () {
-    await rejects({ userRsaSignature: input.challengeSignature });
+    await rejects({ appIdSignature: input.challengeSignature });
   });
 
   it("rejects a challenge signature over another message", async function () {
-    await rejects({ challengeSignature: input.userRsaSignature });
+    await rejects({ challengeSignature: input.appIdSignature });
   });
 
   it("rejects a challenge signature by another card", async function () {
@@ -123,7 +123,7 @@ describe("UserSigRSA256 (rs2048)", function () {
   });
 
   it("rejects non-canonical padding on either message", async function () {
-    for (const field of ["tbs", "challengeTbs"] as const) {
+    for (const field of ["appIdTbs", "challengeTbs"] as const) {
       const padded = [...input[field]];
       padded[40] = 1n;
       await rejects({ [field]: padded });

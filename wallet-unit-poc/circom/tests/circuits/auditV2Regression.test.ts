@@ -161,8 +161,8 @@ describe("Audit v2 regression suite", function () {
   describe("[HIGH] non-canonical SHA-256 padding is rejected by UserSigRSA256", function () {
     let userSigCircuit: WitnessTester<
       [
-        "tbs",
-        "userRsaSignature",
+        "appIdTbs",
+        "appIdSignature",
         "challengeTbs",
         "challengeSignature",
         "userPkLimbs",
@@ -208,8 +208,8 @@ describe("Audit v2 regression suite", function () {
       const appId = signedBlock(appIdBytes, tail);
       const challenge = signedBlock(CHALLENGE, challengeTail);
       return {
-        tbs: appId.block,
-        userRsaSignature: appId.signature,
+        appIdTbs: appId.block,
+        appIdSignature: appId.signature,
         challengeTbs: challenge.block,
         challengeSignature: challenge.signature,
         userPkLimbs: testRsaPubLimbs,
@@ -242,15 +242,15 @@ describe("Audit v2 regression suite", function () {
       await userSigCircuit.expectConstraintPass(wA);
     });
 
-    it("REJECTS witness with appended tail (tbs[31] != 0x80 — Sybil attack vector)", async function () {
+    it("REJECTS witness with appended tail (appIdTbs[31] != 0x80 — Sybil attack vector)", async function () {
       this.timeout(900_000);
-      // Signing (appId ‖ 0x42) puts 0x42 at tbs[31]; the constraint expects 0x80.
+      // Signing (appId ‖ 0x42) puts 0x42 at appIdTbs[31]; the constraint expects 0x80.
       const appId = Buffer.from("audit-v2-high-test-app-id-fixed", "utf-8");
       const witnessB = buildWitness(appId, Buffer.from([0x42]));
       assert.notStrictEqual(
-        witnessB.tbs[31],
+        witnessB.appIdTbs[31],
         "128",
-        "expected tbs[31] = 0x42 = '66'; if this fails the fixture changed"
+        "expected appIdTbs[31] = 0x42 = '66'; if this fails the fixture changed"
       );
       await userSigCircuit.expectFail(witnessB);
     });

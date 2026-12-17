@@ -52,8 +52,8 @@ block (`tbs[0..31]`, the `0x80` marker, zeros, and the 8-byte big-endian bit
 length `248 = 0xF8`; the circuit pins the padding, so the signature is a
 function of `(card, message)` only).
 
-1. **App-id signature** — `userPkLimbs` verifies `userRsaSignature` over
-   `tbs`. The public output `appIdPacked` is `tbs[0..31]` packed
+1. **App-id signature** — `userPkLimbs` verifies `appIdSignature` over
+   `appIdTbs`. The public output `appIdPacked` is `appIdTbs[0..31]` packed
    little-endian into one field element; the verifier unpacks it and
    byte-compares it against the issued challenge's `app_id`.
 2. **Session-message signature** — `userPkLimbs` verifies `challengeSignature`
@@ -65,7 +65,7 @@ function of `(card, message)` only).
    Semaphore-style dummy square.
 3. **Linking** — same `pkCommit` formula as Circuit A, using the same
    `pkBlind` value.
-4. **Nullifier** — `nullifier = ChunkedPoseidonP256(userRsaSignature)`
+4. **Nullifier** — `nullifier = ChunkedPoseidonP256(appIdSignature)`
    (public output), over the app-id signature only. PKCS#1 v1.5 signing is
    deterministic and the signature never leaves the card, so the nullifier is
    deterministic per `(card, app_id)` and unforgeable without the card's
@@ -117,14 +117,14 @@ No public inputs. Public outputs:
 | Signal            | Visibility    | Notes                                                              |
 | ----------------- | ------------- | ------------------------------------------------------------------ |
 | `pkCommit`        | public output | Must match Circuit A's `pkCommit`                                  |
-| `nullifier`       | public output | `ChunkedPoseidonP256(userRsaSignature)`; per-(card, app_id) ID    |
-| `appIdPacked`     | public output | `tbs[0..31]` packed little-endian into one field element           |
+| `nullifier`       | public output | `ChunkedPoseidonP256(appIdSignature)`; per-(card, app_id) ID |
+| `appIdPacked`     | public output | `appIdTbs[0..31]` packed little-endian into one field element |
 | `challengePacked` | public output | `challengeTbs[0..31]` packed little-endian; the verifier's session message |
 
 Public-value vector layout: `[pkCommit, nullifier, appIdPacked, challengePacked]` — 4 elements.
 
 All other signals (user cert bytes, RSA signatures, SMT proof path,
-`tbs`, `challengeTbs`, `userRsaSignature`, `challengeSignature`, `pkBlind`)
+`appIdTbs`, `challengeTbs`, `appIdSignature`, `challengeSignature`, `pkBlind`)
 are private.
 
 ## Revocation
@@ -253,7 +253,7 @@ candidate is equally consistent with the observed `pkCommit`.
 
 `pkCommit` only needs to link Circuits A and B within a single submission,
 so it doesn't need to be reproducible. Sybil resistance per `(card, app_id)`
-is carried by `nullifier = ChunkedPoseidonP256(userRsaSignature)` instead,
+is carried by `nullifier = ChunkedPoseidonP256(appIdSignature)` instead,
 whose secrecy rests on the RSA private key never leaving the card.
 
 ## See also
