@@ -13,7 +13,7 @@ import type { Pin } from "./pin";
 import { dispatch } from "./store";
 import { fetchSmtProof, type SmtIssuer } from "./smt-client";
 import { awaitSignClick, result, steps, type Step } from "./ui";
-import type { Challenge } from "./verifier-client";
+import { isChallengeExpired, type Challenge } from "./verifier-client";
 import type { ProveInput } from "./worker";
 
 export interface CardContext {
@@ -135,6 +135,10 @@ export async function runSignPhasePipeline(
     // The second popup needs its own click, or the browser blocks it.
     setStep("sign", "waiting for the second signature");
     await awaitSignClick(signal);
+    // The wait has no time limit; don't prove for a challenge that lapsed.
+    if (isChallengeExpired(challenge.expires_at)) {
+      throw new Error("the challenge expired; start proving again");
+    }
     const sessionSig = await sign(challenge.challenge);
     if (sessionSig.certb64 !== appIdSig.certb64) {
       throw new Error("the two signatures came from different certificates");

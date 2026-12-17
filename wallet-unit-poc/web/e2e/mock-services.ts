@@ -113,7 +113,7 @@ export async function installMockServices(
       contentType: "application/json",
       body: JSON.stringify({
         challenge: SESSION_MESSAGE,
-        app_id: "deadbeefcafebabe1234567890abcde",
+        app_id: "e775f2805fb993e05a208dbff15d1c1", // DEFAULT_TBS
         expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
       }),
     });

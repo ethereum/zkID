@@ -67,6 +67,15 @@ export interface SubmitLinkVerifyOptions {
   signal?: AbortSignal;
 }
 
+/** Treat unparseable timestamps as expired so we re-fetch rather than trust
+ *  a malformed response. 5-second skew buffer to cover clock drift between
+ *  the browser and the Go verifier. */
+export function isChallengeExpired(expiresAt: string): boolean {
+  const t = Date.parse(expiresAt);
+  if (Number.isNaN(t)) return true;
+  return t - Date.now() <= 5_000;
+}
+
 export async function createChallenge(
   opts: CreateChallengeOptions = {},
 ): Promise<Challenge> {

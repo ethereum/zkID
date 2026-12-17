@@ -183,6 +183,17 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
             process::exit(1);
         }
 
+        // Check before the card signs anything: a session message that could
+        // pass as an app_id would let an app_id signature stand in for it.
+        use ecdsa_spartan2::challenge_client::{is_session_message, SESSION_TAG};
+        if !is_session_message(&challenge_str) || app_id_str.starts_with(SESSION_TAG) {
+            eprintln!(
+                "Refusing to sign: app_id {app_id_str:?} and session message {challenge_str:?} \
+                 do not follow the session message format in circom/SPEC.md"
+            );
+            process::exit(1);
+        }
+
         info!(server = %hipki_server, "Fetching certificate chain from HiPKI");
         let pkcs11info = ecdsa_spartan2::hipki_client::fetch_pkcs11info(&hipki_server)
             .unwrap_or_else(|e| {
@@ -223,7 +234,7 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
         info!(
             challenge = %challenge_str,
             serial = %serial_hex,
-            "Live input ready — save challenge for /link-verify"
+            "Live input ready"
         );
 
         (
