@@ -45,7 +45,7 @@ impl CircuitKind {
         match self {
             CircuitKind::CertChainRs2048 => 20,
             CircuitKind::CertChainRs4096 => 37,
-            // pk_commit, nullifier, app_id_packed, challenge.
+            // pk_commit, nullifier, app_id_packed, challenge_packed.
             CircuitKind::UserSigRs2048 => 4,
         }
     }

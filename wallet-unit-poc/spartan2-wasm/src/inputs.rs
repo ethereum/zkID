@@ -26,13 +26,14 @@ fn build_split_inputs_core(
     issuer_cert_der: &[u8],
     user_signature_b64: &str,
     app_id_bytes: &[u8],
+    challenge_bytes: &[u8],
+    challenge_signature_b64: &str,
     serial_hex: &str,
     smt_inputs: Option<&SmtCircuitInputs>,
     k_issuer: usize,
     k_user: usize,
     max_cert_length: usize,
     pk_blind: &str,
-    challenge: &str,
     current_time: &str,
 ) -> Result<SplitInputsJs, String> {
     let user_cert = Certificate::from_der(user_cert_der)
@@ -45,13 +46,14 @@ fn build_split_inputs_core(
         &issuer_cert,
         user_signature_b64,
         app_id_bytes,
+        challenge_bytes,
+        challenge_signature_b64,
         serial_hex,
         smt_inputs,
         k_issuer,
         k_user,
         max_cert_length,
         pk_blind,
-        challenge,
         current_time,
     )
     .map_err(|e| format!("generate_split_inputs: {e}"))?;
@@ -64,8 +66,10 @@ fn build_split_inputs_core(
 
 /// `smt_inputs`: `null`/`undefined` fills zero defaults; otherwise a snake_case
 /// `SmtCircuitInputs` object. `k_issuer` is 17 (RSA-2048) or 34 (RSA-4096);
-/// `k_user` must be 17. `challenge` is the verifier-issued per-session field
-/// element (decimal string) bound into the user-sig proof. `current_time` is
+/// `k_user` must be 17. `challenge_bytes` is the verifier-issued 31-byte
+/// per-session message and `challenge_signature_b64` the card's signature over
+/// it; the user-sig proof checks both this and the app_id signature.
+/// `current_time` is
 /// the decimal integer `YYMMDDHHMMSS` (UTC) the cert-chain proof checks the
 /// certificate's validity period against.
 #[wasm_bindgen]
@@ -75,11 +79,12 @@ pub fn build_split_inputs(
     issuer_cert_der: &[u8],
     user_signature_b64: &str,
     app_id_bytes: &[u8],
+    challenge_bytes: &[u8],
+    challenge_signature_b64: &str,
     serial_hex: &str,
     smt_inputs: JsValue,
     k_issuer: u32,
     k_user: u32,
-    challenge: &str,
     current_time: &str,
 ) -> Result<JsValue, JsError> {
     if k_issuer != 17 && k_issuer != 34 {
@@ -98,6 +103,12 @@ pub fn build_split_inputs(
             app_id_bytes.len()
         )));
     }
+    if challenge_bytes.len() != APP_ID_LEN {
+        return Err(JsError::new(&format!(
+            "challenge_bytes must be {APP_ID_LEN} bytes, got {}",
+            challenge_bytes.len()
+        )));
+    }
 
     let smt: Option<SmtCircuitInputs> = if smt_inputs.is_null() || smt_inputs.is_undefined() {
         None
@@ -114,13 +125,14 @@ pub fn build_split_inputs(
         issuer_cert_der,
         user_signature_b64,
         app_id_bytes,
+        challenge_bytes,
+        challenge_signature_b64,
         serial_hex,
         smt.as_ref(),
         k_issuer as usize,
         k_user as usize,
         MAX_CERT_CHAIN_LENGTH,
         &pk_blind,
-        challenge,
         current_time,
     )
     .map_err(|e| JsError::new(&e))?;
@@ -170,13 +182,14 @@ pub fn build_split_inputs_native_for_test(
     issuer_cert_der: &[u8],
     user_signature_b64: &str,
     app_id_bytes: &[u8],
+    challenge_bytes: &[u8],
+    challenge_signature_b64: &str,
     serial_hex: &str,
     smt_inputs: Option<&SmtCircuitInputs>,
     k_issuer: usize,
     k_user: usize,
     max_cert_length: usize,
     pk_blind: &str,
-    challenge: &str,
     current_time: &str,
 ) -> Result<SplitInputsJs, String> {
     build_split_inputs_core(
@@ -184,13 +197,14 @@ pub fn build_split_inputs_native_for_test(
         issuer_cert_der,
         user_signature_b64,
         app_id_bytes,
+        challenge_bytes,
+        challenge_signature_b64,
         serial_hex,
         smt_inputs,
         k_issuer,
         k_user,
         max_cert_length,
         pk_blind,
-        challenge,
         current_time,
     )
 }

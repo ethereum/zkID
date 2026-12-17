@@ -15,7 +15,7 @@ use x509_cert::Certificate;
 
 const RSA_N: usize = 121;
 pub const MAX_CERT_CHAIN_LENGTH: usize = 1536;
-/// UserSig `tbs` length: the SHA-256-padded app_id is one 64-byte block.
+/// UserSig message block length: each SHA-256-padded 31-byte message is one 64-byte block.
 const MAX_MESSAGE_LENGTH: usize = 64;
 const SMT_DEPTH: usize = 128;
 pub const APP_ID_LEN: usize = 31;
@@ -23,9 +23,10 @@ pub const APP_ID_LEN: usize = 31;
 /// Build the cert-chain + user-sig circuit input JSONs.
 ///
 /// `pk_blind` is the per-session linking blind shared between Circuits A and B.
-/// `challenge` is the per-session field element from the verifier's
-/// `/challenge` endpoint, bound into the user-sig proof via a Semaphore-style
-/// dummy square. Both are decimal field-element strings.
+/// The user-sig circuit checks two card signatures: one over `app_id_bytes`
+/// and one over `challenge_bytes`, the 31-byte per-session message from the
+/// verifier's `/challenge` endpoint. `pk_blind` is a decimal field-element
+/// string.
 ///
 /// `current_time` is the verifier's time as the decimal integer `YYMMDDHHMMSS`
 /// (UTC); the cert-chain circuit asserts it lies within the user cert's
@@ -35,19 +36,27 @@ pub fn generate_split_inputs(
     issuer_cert: &Certificate,
     user_signature_b64: &str,
     app_id_bytes: &[u8],
+    challenge_bytes: &[u8],
+    challenge_signature_b64: &str,
     serial_hex: &str,
     smt_inputs: Option<&SmtCircuitInputs>,
     k_issuer: usize,
     k_user: usize,
     max_cert_length: usize,
     pk_blind: &str,
-    challenge: &str,
     current_time: &str,
 ) -> Result<(serde_json::Value, serde_json::Value), Box<dyn std::error::Error>> {
     if app_id_bytes.len() != APP_ID_LEN {
         return Err(format!(
             "app_id_bytes must be exactly {APP_ID_LEN} bytes, got {}",
             app_id_bytes.len()
+        )
+        .into());
+    }
+    if challenge_bytes.len() != APP_ID_LEN {
+        return Err(format!(
+            "challenge_bytes must be exactly {APP_ID_LEN} bytes, got {}",
+            challenge_bytes.len()
         )
         .into());
     }
@@ -72,15 +81,21 @@ pub fn generate_split_inputs(
     let issuer_sig_biguint = BigUint::from_bytes_be(issuer_sig_bytes);
     let issuer_rsa_signature = bigint_to_chunks(&issuer_sig_biguint, k_issuer, RSA_N);
 
-    let user_sig_bytes =
-        base64::engine::general_purpose::STANDARD.decode(user_signature_b64)?;
-    let user_sig_biguint = BigUint::from_bytes_be(&user_sig_bytes);
-    let user_rsa_signature = bigint_to_chunks(&user_sig_biguint, k_user, RSA_N);
+    let sig_limbs = |sig_b64: &str| -> Result<_, Box<dyn std::error::Error>> {
+        let bytes = base64::engine::general_purpose::STANDARD.decode(sig_b64)?;
+        Ok(bigint_to_chunks(&BigUint::from_bytes_be(&bytes), k_user, RSA_N))
+    };
+    let app_id_signature = sig_limbs(user_signature_b64)?;
+    let challenge_signature = sig_limbs(challenge_signature_b64)?;
 
-    let tbs_padded: Vec<String> = sha256_pad(app_id_bytes, MAX_MESSAGE_LENGTH)
-        .iter()
-        .map(|b| b.to_string())
-        .collect();
+    let padded_block = |msg: &[u8]| -> Vec<String> {
+        sha256_pad(msg, MAX_MESSAGE_LENGTH)
+            .iter()
+            .map(|b| b.to_string())
+            .collect()
+    };
+    let app_id_tbs_padded = padded_block(app_id_bytes);
+    let challenge_tbs_padded = padded_block(challenge_bytes);
     let issuer_tbs_padded: Vec<String> =
         sha256_pad(&user_cert_tbs_der, max_cert_length)
             .iter()
@@ -112,11 +127,12 @@ pub fn generate_split_inputs(
     });
 
     let user_sig_json = serde_json::json!({
-        "tbs": tbs_padded,
+        "appIdTbs": app_id_tbs_padded,
+        "appIdSignature": app_id_signature,
+        "challengeTbs": challenge_tbs_padded,
+        "challengeSignature": challenge_signature,
         "userPkLimbs": user_pk_limbs,
-        "userRsaSignature": user_rsa_signature,
         "pkBlind": pk_blind,
-        "challenge": challenge,
     });
 
     Ok((cert_chain_json, user_sig_json))

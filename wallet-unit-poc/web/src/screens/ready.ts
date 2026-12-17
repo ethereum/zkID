@@ -11,7 +11,7 @@
 import { $challenge, type ChallengeState } from "../challenge-state";
 import { $hipki, $pin, $warmup } from "../setup-state";
 import { dispatch } from "../store";
-import { createChallenge } from "../verifier-client";
+import { createChallenge, isChallengeExpired } from "../verifier-client";
 
 export function startButtonStateFor(
   c: ChallengeState,
@@ -32,8 +32,8 @@ export function mountReady(root: HTMLElement): () => void {
     <section class="screen screen-ready">
       <h1>Ready to prove</h1>
       <p class="intro">
-        Everything is prepared. Proving fetches a fresh challenge, signs it
-        on the card, fetches the revocation proof, then runs both circuits
+        Everything is prepared. Proving signs the app ID and a fresh session
+        message on the card (two HiPKI popups), fetches the revocation proof, then runs both circuits
         locally in your browser. No personal data leaves this device.
       </p>
       <div class="ready-summary" data-testid="ready-summary">
@@ -104,8 +104,7 @@ export function mountReady(root: HTMLElement): () => void {
         : `Status: ${pinState.status}`;
 
     if (challenge.status === "ready") {
-      const { challenge: decimal } = challenge.challenge;
-      challengeEl.textContent = `${decimal.slice(0, 12)}…`;
+      challengeEl.textContent = `${challenge.challenge.challenge.slice(0, 12)}…`;
     } else if (challenge.status === "error") {
       challengeEl.textContent = `Error: ${challenge.message}`;
     } else {
@@ -194,13 +193,4 @@ export function mountReady(root: HTMLElement): () => void {
     unsubWarmup();
     unsubChallenge();
   };
-}
-
-/** Treat unparseable timestamps as expired so we re-fetch rather than trust
- *  a malformed response. 5-second skew buffer to cover clock drift between
- *  the browser and the Go verifier. */
-function isChallengeExpired(expiresAt: string): boolean {
-  const t = Date.parse(expiresAt);
-  if (Number.isNaN(t)) return true;
-  return t - Date.now() <= 5_000;
 }

@@ -8,11 +8,13 @@ const VERIFIER_BASE =
 
 const MAX_RAW_PROOF_BYTES = 700 * 1024;
 const APP_ID_BYTES = 31;
+// Session message format, see circom/SPEC.md §"Session message format".
+const SESSION_TAG = "zkid-s:";
+const SESSION_MESSAGE = /^zkid-s:[A-Za-z0-9_-]{24}$/;
 
 export interface Challenge {
-  /** Per-session field-element binding (decimal string). Embedded into the
-   *  user-sig proof; the verifier extracts it from the public signals and
-   *  normalizes it back to decimal for the store lookup. */
+  /** 31-byte per-session message, `zkid-s:` + 24 base64url characters. The
+   *  card signs it, and the proof exposes it as `challengePacked`. */
   challenge: string;
   /** 31-byte UTF-8 relying-party identifier. Signed by the card and fed
    *  verbatim into the circuit's `app_id_bytes`. */
@@ -65,6 +67,15 @@ export interface SubmitLinkVerifyOptions {
   signal?: AbortSignal;
 }
 
+/** Treat unparseable timestamps as expired so we re-fetch rather than trust
+ *  a malformed response. 5-second skew buffer to cover clock drift between
+ *  the browser and the Go verifier. */
+export function isChallengeExpired(expiresAt: string): boolean {
+  const t = Date.parse(expiresAt);
+  if (Number.isNaN(t)) return true;
+  return t - Date.now() <= 5_000;
+}
+
 export async function createChallenge(
   opts: CreateChallengeOptions = {},
 ): Promise<Challenge> {
@@ -92,6 +103,16 @@ export async function createChallenge(
     throw new Error(
       `POST /challenge: app_id must be ${APP_ID_BYTES} UTF-8 bytes (got ${body.app_id.length} chars)`,
     );
+  }
+  // Check before the card signs anything: a session message that could pass
+  // as an app_id would let an app_id signature stand in for it.
+  if (!SESSION_MESSAGE.test(body.challenge)) {
+    throw new Error(
+      `POST /challenge: challenge must be "${SESSION_TAG}" followed by 24 base64url characters`,
+    );
+  }
+  if (body.app_id.startsWith(SESSION_TAG)) {
+    throw new Error(`POST /challenge: app_id must not start with "${SESSION_TAG}"`);
   }
   return body as Challenge;
 }

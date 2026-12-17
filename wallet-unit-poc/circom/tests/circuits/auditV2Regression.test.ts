@@ -160,8 +160,15 @@ describe("Audit v2 regression suite", function () {
   // Finding 2 (HIGH) — see audit_report_v2.md.
   describe("[HIGH] non-canonical SHA-256 padding is rejected by UserSigRSA256", function () {
     let userSigCircuit: WitnessTester<
-      ["tbs", "userPkLimbs", "userRsaSignature", "pkBlind", "challenge"],
-      ["pkCommit", "nullifier", "appIdPacked"]
+      [
+        "appIdTbs",
+        "appIdSignature",
+        "challengeTbs",
+        "challengeSignature",
+        "userPkLimbs",
+        "pkBlind",
+      ],
+      ["pkCommit", "nullifier", "appIdPacked", "challengePacked"]
     >;
     let testRsaPrivKey: KeyObject;
     let testRsaPubLimbs: string[];
@@ -174,9 +181,9 @@ describe("Audit v2 regression suite", function () {
       return bigIntToChunkedBytes(bytesToBigInt(sig), N_BITS, K_LIMBS_USER);
     }
 
-    function buildWitness(appIdBytes: Uint8Array, tail: Uint8Array) {
-      assert.strictEqual(appIdBytes.length, 31, "appIdBytes must be 31 bytes");
-      const message = Buffer.concat([appIdBytes, tail]);
+    function signedBlock(messageBytes: Uint8Array, tail: Uint8Array) {
+      assert.strictEqual(messageBytes.length, 31, "message must be 31 bytes");
+      const message = Buffer.concat([messageBytes, tail]);
       const [padded, paddedLen] = sha256Pad(
         new Uint8Array(message),
         USER_SIG_MESSAGE_LENGTH
@@ -186,11 +193,27 @@ describe("Audit v2 regression suite", function () {
         `padded length must fit the circuit's 64-byte signed window; got ${paddedLen}`
       );
       return {
-        tbs: Array.from(padded).map(String),
+        block: Array.from(padded).map(String),
+        signature: signLimbs(message),
+      };
+    }
+
+    const CHALLENGE = Buffer.from("audit-v2-high-test-session-msg-", "utf-8");
+
+    function buildWitness(
+      appIdBytes: Uint8Array,
+      tail: Uint8Array,
+      challengeTail: Uint8Array = Buffer.alloc(0)
+    ) {
+      const appId = signedBlock(appIdBytes, tail);
+      const challenge = signedBlock(CHALLENGE, challengeTail);
+      return {
+        appIdTbs: appId.block,
+        appIdSignature: appId.signature,
+        challengeTbs: challenge.block,
+        challengeSignature: challenge.signature,
         userPkLimbs: testRsaPubLimbs,
-        userRsaSignature: signLimbs(message),
         pkBlind: "1",
-        challenge: "42",
       };
     }
 
@@ -199,7 +222,7 @@ describe("Audit v2 regression suite", function () {
       userSigCircuit = await circomkit.WitnessTester("userSigRS2048", {
         file: "userSig",
         template: "UserSigRSA256",
-        params: [USER_SIG_MESSAGE_LENGTH, N_BITS, K_LIMBS_USER],
+        params: [N_BITS, K_LIMBS_USER],
       });
       const { publicKey, privateKey } = generateKeyPairSync("rsa", {
         modulusLength: USER_MODULUS_BITS,
@@ -219,17 +242,24 @@ describe("Audit v2 regression suite", function () {
       await userSigCircuit.expectConstraintPass(wA);
     });
 
-    it("REJECTS witness with appended tail (tbs[31] != 0x80 — Sybil attack vector)", async function () {
+    it("REJECTS witness with appended tail (appIdTbs[31] != 0x80 — Sybil attack vector)", async function () {
       this.timeout(900_000);
-      // Signing (appId ‖ 0x42) puts 0x42 at tbs[31]; the constraint expects 0x80.
+      // Signing (appId ‖ 0x42) puts 0x42 at appIdTbs[31]; the constraint expects 0x80.
       const appId = Buffer.from("audit-v2-high-test-app-id-fixed", "utf-8");
       const witnessB = buildWitness(appId, Buffer.from([0x42]));
       assert.notStrictEqual(
-        witnessB.tbs[31],
+        witnessB.appIdTbs[31],
         "128",
-        "expected tbs[31] = 0x42 = '66'; if this fails the fixture changed"
+        "expected appIdTbs[31] = 0x42 = '66'; if this fails the fixture changed"
       );
       await userSigCircuit.expectFail(witnessB);
+    });
+
+    it("REJECTS the same attack on the session message", async function () {
+      this.timeout(900_000);
+      const appId = Buffer.from("audit-v2-high-test-app-id-fixed", "utf-8");
+      const witness = buildWitness(appId, Buffer.alloc(0), Buffer.from([0x42]));
+      await userSigCircuit.expectFail(witness);
     });
   });
 

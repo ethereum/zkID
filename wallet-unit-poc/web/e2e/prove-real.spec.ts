@@ -27,6 +27,7 @@ test("@real pipeline verifies against live services", async ({ page }) => {
   });
   await page.getByTestId("continue-button").click();
   await page.getByTestId("start-proving").click();
+  await page.getByTestId("proving-sign-session").click({ timeout: 60_000 });
   await expect(page.getByTestId("review-send")).toBeVisible({
     timeout: 20 * 60_000,
   });
