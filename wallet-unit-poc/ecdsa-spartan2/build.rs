@@ -80,6 +80,13 @@ fn main() {
 
     witnesscalc_adapter::build_and_link(staging_dir.to_str().unwrap());
 
+    // The witness calculators are C++. witnesscalc_adapter links `stdc++`, which
+    // on Android is a stub without the standard library, so the app's native
+    // library would fail to load without this.
+    if target.contains("android") {
+        println!("cargo:rustc-link-lib=c++_shared");
+    }
+
     if apple_silicon_mac {
         std::fs::write(Path::new(&out_dir).join(GMP_WITHOUT_ASSEMBLY), "")
             .expect("Failed to record the GMP build setting");
