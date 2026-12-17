@@ -1,6 +1,6 @@
 import { readFile } from "fs/promises";
 import { join, dirname } from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { ProofError } from "./errors.js";
 import type { JwtCircuitInputs, ShowCircuitInputs } from "./types.js";
 import type { VcSize } from "./sizing.js";
@@ -43,7 +43,8 @@ export class WitnessCalculator {
 
   async init(): Promise<void> {
     const builderPath = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "witness_calculator.js");
-    const module = await import(/* webpackIgnore: true */ builderPath);
+    // import() takes a URL. A bare path fails on Windows ("C:" is read as a scheme).
+    const module = await import(/* webpackIgnore: true */ pathToFileURL(builderPath).href);
     this.builder = module.default ?? module;
   }
 
