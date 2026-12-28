@@ -1,12 +1,15 @@
 mod smt;
 
 use ecdsa_spartan2::{
-    generate_split_inputs, load_proof, prove_circuit, prove_circuit_with_pk, save_keys,
-    serial_bytes_to_hex_trimmed, setup_circuit_keys, setup_circuit_keys_no_save, verify_circuit,
-    verify_circuit_with_loaded_data, CertChainRs4096Circuit, CertChainRsa4096, UserSigCircuit,
-    UserSigRsa2048, PathConfig, RsaKeySize, MAX_CERT_CHAIN_LENGTH,
+    generate_split_inputs, load_proof, load_verifying_key, prove_circuit, prove_circuit_with_pk,
+    save_keys, serial_bytes_to_hex_trimmed, setup_circuit_keys, setup_circuit_keys_no_save,
+    verify_circuit_with_loaded_data, CertChainRs4096Circuit, CertChainRsa4096, Scalar,
+    UserSigCircuit, UserSigRsa2048, PathConfig, RsaKeySize, MAX_CERT_CHAIN_LENGTH,
 };
-use std::path::PathBuf;
+use ff::PrimeField;
+use num_traits::Zero;
+use spartan2::traits::snark::R1CSSNARKTrait;
+use std::path::{Path, PathBuf};
 
 // Initializes the shared UniFFI scaffolding and defines the `MoproError` enum.
 mopro_ffi::app!();
@@ -21,6 +24,29 @@ mopro_ffi::app!();
 pub struct ProofResult {
     pub prove_ms: u64,
     pub proof_size_bytes: u64,
+}
+
+/// Public signals of two valid, linked proofs, which does not mean the holder is accepted.
+/// Field elements are `0x` and 64 hex digits, big-endian.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct LinkVerifyResult {
+    /// Commitment to the user key, already checked to be equal in both proofs.
+    pub pk_commit: String,
+    /// 34 limbs of 121 bits, least significant first; check them against the trusted CA's modulus.
+    pub issuer_rsa_modulus: Vec<String>,
+    /// Revocation root; check it against a trusted, fresh root with `smt_root_matches`.
+    pub smt_root: String,
+    /// `YYMMDDHHMMSS` in UTC; reject it if it is too old or too far ahead of your own clock.
+    /// See "Verifier time window" in `circom/SPEC.md`.
+    pub current_time: u64,
+    /// Stable per card and app id; check it against the ones you have already accepted.
+    pub nullifier: String,
+    /// The 31 signed bytes, in signing order; check them against your own app id.
+    /// Your app id must not begin with `zkid-s:`.
+    pub app_id: Vec<u8>,
+    /// The 31 signed bytes, in signing order; check them against the unused message you issued.
+    /// See "Session message format" in `circom/SPEC.md`.
+    pub challenge: Vec<u8>,
 }
 
 /// Result of a complete benchmark run with timing and size metrics
@@ -339,18 +365,116 @@ pub fn prove_user_sig_rs2048(documents_path: String) -> Result<ProofResult, ZkPr
 }
 
 // ============================================================================
+// Public Signals
+// ============================================================================
+
+fn scalar_hex(value: &Scalar) -> String {
+    let repr = value.to_repr();
+    let digits: String = repr
+        .as_ref()
+        .iter()
+        .rev()
+        .map(|b| format!("{:02x}", b))
+        .collect();
+    format!("0x{}", digits)
+}
+
+fn unpack_31_bytes(value: &Scalar) -> Result<Vec<u8>, ZkProofError> {
+    let repr = value.to_repr();
+    let (bytes, rest) = repr.as_ref().split_at(31);
+    if rest.iter().any(|&b| b != 0) {
+        return Err(ZkProofError::VerificationFailed {
+            msg: "Public value does not fit in 31 bytes".to_string(),
+        });
+    }
+    Ok(bytes.to_vec())
+}
+
+fn scalar_u64(value: &Scalar) -> Result<u64, ZkProofError> {
+    let repr = value.to_repr();
+    let (low, high) = repr.as_ref().split_at(8);
+    if high.iter().any(|&b| b != 0) {
+        return Err(ZkProofError::VerificationFailed {
+            msg: "Public value does not fit in 64 bits".to_string(),
+        });
+    }
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(low);
+    Ok(u64::from_le_bytes(bytes))
+}
+
+fn parse_link_signals(
+    cert_chain: &[Scalar],
+    user_sig: &[Scalar],
+) -> Result<LinkVerifyResult, ZkProofError> {
+    // [pk_commit, issuer_rsa_modulus.., smt_root, current_time]
+    const SMT_ROOT: usize = 1 + CertChainRsa4096::RSA_K;
+    const CURRENT_TIME: usize = SMT_ROOT + 1;
+    // [pk_commit, nullifier, app_id_packed, challenge_packed]
+    if cert_chain.len() != CURRENT_TIME + 1 || user_sig.len() != 4 {
+        return Err(ZkProofError::VerificationFailed {
+            msg: format!(
+                "Unexpected public value counts: {} and {}",
+                cert_chain.len(),
+                user_sig.len()
+            ),
+        });
+    }
+
+    use subtle::ConstantTimeEq;
+    let commits_match: bool = cert_chain[0]
+        .to_repr()
+        .as_ref()
+        .ct_eq(user_sig[0].to_repr().as_ref())
+        .into();
+    if !commits_match {
+        return Err(ZkProofError::VerificationFailed {
+            msg: "Link verification failed".to_string(),
+        });
+    }
+
+    Ok(LinkVerifyResult {
+        pk_commit: scalar_hex(&cert_chain[0]),
+        issuer_rsa_modulus: cert_chain[1..SMT_ROOT].iter().map(scalar_hex).collect(),
+        smt_root: scalar_hex(&cert_chain[SMT_ROOT]),
+        current_time: scalar_u64(&cert_chain[CURRENT_TIME])?,
+        nullifier: scalar_hex(&user_sig[1]),
+        app_id: unpack_31_bytes(&user_sig[2])?,
+        challenge: unpack_31_bytes(&user_sig[3])?,
+    })
+}
+
+// ============================================================================
 // Verify Operation
 // ============================================================================
+
+fn verify_proof(proof_path: &Path, vk_path: &Path) -> Result<Vec<Scalar>, ZkProofError> {
+    let proof = load_proof(proof_path).map_err(|e| ZkProofError::VerificationFailed {
+        msg: format!("Failed to load proof '{}': {}", proof_path.display(), e),
+    })?;
+    let vk = load_verifying_key(vk_path).map_err(|e| ZkProofError::FileNotFound {
+        msg: format!(
+            "Failed to load verifying key '{}': {}",
+            vk_path.display(),
+            e
+        ),
+    })?;
+    proof
+        .verify(&vk)
+        .map_err(|e| ZkProofError::VerificationFailed {
+            msg: format!("Proof '{}' rejected: {}", proof_path.display(), e),
+        })
+}
 
 /// Verify proofs for cert_chain_rs4096 circuit.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn verify_cert_chain_rs4096(documents_path: String) -> Result<bool, ZkProofError> {
     let config = make_config(&documents_path);
 
-    verify_circuit(
-        config.artifact_path(CertChainRsa4096::PROOF),
-        config.key_path(CertChainRsa4096::VERIFYING_KEY),
-    );
+    verify_proof(
+        &config.artifact_path(CertChainRsa4096::PROOF),
+        &config.key_path(CertChainRsa4096::VERIFYING_KEY),
+    )?;
 
     Ok(true)
 }
@@ -360,45 +484,29 @@ pub fn verify_cert_chain_rs4096(documents_path: String) -> Result<bool, ZkProofE
 pub fn verify_user_sig_rs2048(documents_path: String) -> Result<bool, ZkProofError> {
     let config = make_config(&documents_path);
 
-    verify_circuit(
-        config.artifact_path(UserSigRsa2048::PROOF),
-        config.key_path(UserSigRsa2048::VERIFYING_KEY),
-    );
+    verify_proof(
+        &config.artifact_path(UserSigRsa2048::PROOF),
+        &config.key_path(UserSigRsa2048::VERIFYING_KEY),
+    )?;
 
     Ok(true)
 }
 
-/// Verify proofs for cert_chain_rs4096 and user_sig_rs2048 circuits.
+/// Verify both proofs, check that they share a `pk_commit`, and return their public signals.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
-pub fn link_verify(documents_path: String) -> Result<bool, ZkProofError> {
+pub fn link_verify(documents_path: String) -> Result<LinkVerifyResult, ZkProofError> {
     let config = make_config(&documents_path);
 
-    let cc_public_values = verify_circuit(
-        config.artifact_path(CertChainRsa4096::PROOF),
-        config.key_path(CertChainRsa4096::VERIFYING_KEY),
-    );
-    let ds_public_values = verify_circuit(
-        config.artifact_path(UserSigRsa2048::PROOF),
-        config.key_path(UserSigRsa2048::VERIFYING_KEY),
-    );
+    let cc_public_values = verify_proof(
+        &config.artifact_path(CertChainRsa4096::PROOF),
+        &config.key_path(CertChainRsa4096::VERIFYING_KEY),
+    )?;
+    let ds_public_values = verify_proof(
+        &config.artifact_path(UserSigRsa2048::PROOF),
+        &config.key_path(UserSigRsa2048::VERIFYING_KEY),
+    )?;
 
-    let pk_commit_a = &cc_public_values[0];
-    let pk_commit_b = &ds_public_values[0];
-
-    use ff::PrimeField;
-    use subtle::ConstantTimeEq;
-    let commits_match: bool = pk_commit_a
-        .to_repr()
-        .as_ref()
-        .ct_eq(pk_commit_b.to_repr().as_ref())
-        .into();
-    if commits_match {
-        Ok(true)
-    } else {
-        Err(ZkProofError::VerificationFailed {
-            msg: "Link verification failed".to_string(),
-        })
-    }
+    parse_link_signals(&cc_public_values, &ds_public_values)
 }
 
 // ============================================================================
@@ -606,6 +714,13 @@ pub fn verify_smt_proof(proof: SmtProof, expected_root: String) -> bool {
     )
 }
 
+/// Compare two hex roots as numbers; zero never matches.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn smt_root_matches(smt_root: String, trusted_root: String) -> bool {
+    let root = smt::parse_hex(&smt_root);
+    !root.is_zero() && root == smt::parse_hex(&trusted_root)
+}
+
 /// Parse a @zk-kit/smt v1.0.2-compatible snapshot JSON and return its root.
 ///
 /// The returned root can be used as `expected_root` in subsequent calls to
@@ -741,6 +856,8 @@ pub fn mopro_hello_world() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecdsa_spartan2::DEFAULT_CHALLENGE;
+    use num_bigint::BigUint;
 
     #[test]
     fn test_mopro_hello_world() {
@@ -796,6 +913,111 @@ mod tests {
             config.input_json(UserSigRsa2048::CIRCUIT_NAME),
             PathBuf::from("/app/Documents/user_sig_rs2048_input.json")
         );
+    }
+
+    fn hex(n: impl Into<BigUint>) -> String {
+        format!("0x{:064x}", n.into())
+    }
+
+    fn le_scalar(bytes: &[u8]) -> Scalar {
+        let mut repr = <Scalar as PrimeField>::Repr::default();
+        repr.as_mut()[..bytes.len()].copy_from_slice(bytes);
+        Scalar::from_repr(repr).unwrap()
+    }
+
+    fn sample_signals() -> (Vec<Scalar>, Vec<Scalar>) {
+        let cc: Vec<Scalar> = (1000..1037).map(Scalar::from).collect();
+        let mut ds: Vec<Scalar> = (2000..2004).map(Scalar::from).collect();
+        ds[0] = cc[0];
+        (cc, ds)
+    }
+
+    fn padded_le(n: u64) -> Vec<u8> {
+        let mut bytes = BigUint::from(n).to_bytes_le();
+        bytes.resize(31, 0);
+        bytes
+    }
+
+    #[test]
+    fn test_link_signals_layout() {
+        let (cc, ds) = sample_signals();
+        let result = parse_link_signals(&cc, &ds).unwrap();
+
+        assert_eq!(result.pk_commit, hex(1000u64));
+        assert_eq!(
+            result.issuer_rsa_modulus,
+            (1001u64..1035).map(hex).collect::<Vec<_>>()
+        );
+        assert_eq!(result.smt_root, hex(1035u64));
+        assert_eq!(result.current_time, 1036);
+        assert_eq!(result.nullifier, hex(2001u64));
+        assert_eq!(result.app_id, padded_le(2002));
+        assert_eq!(result.challenge, padded_le(2003));
+    }
+
+    #[test]
+    fn test_link_signals_wrong_counts() {
+        let (cc, ds) = sample_signals();
+        for len in [20, 36, 38] {
+            let mut wrong = cc.clone();
+            wrong.resize(len, Scalar::from(1u64));
+            assert!(parse_link_signals(&wrong, &ds).is_err(), "cc len {len}");
+        }
+        for len in [3, 5] {
+            let mut wrong = ds.clone();
+            wrong.resize(len, Scalar::from(1u64));
+            assert!(parse_link_signals(&cc, &wrong).is_err(), "ds len {len}");
+        }
+    }
+
+    #[test]
+    fn test_link_signals_encoding() {
+        let (mut cc, mut ds) = sample_signals();
+        let high = [0xabu8; 31];
+        cc[35] = le_scalar(&high);
+        cc[36] = Scalar::from(u64::MAX);
+        ds[2] = le_scalar(&high);
+        ds[3] = le_scalar(DEFAULT_CHALLENGE);
+        let result = parse_link_signals(&cc, &ds).unwrap();
+        assert_eq!(result.smt_root, hex(BigUint::from_bytes_le(&high)));
+        assert_eq!(result.current_time, u64::MAX);
+        assert_eq!(result.app_id, high);
+        assert_eq!(result.challenge, DEFAULT_CHALLENGE);
+
+        let mut oversized = cc.clone();
+        oversized[36] = Scalar::from(u64::MAX) + Scalar::from(1u64);
+        assert!(parse_link_signals(&oversized, &ds).is_err());
+
+        let mut byte_32 = [0u8; 32];
+        byte_32[31] = 1;
+        for index in [2, 3] {
+            let mut wide = ds.clone();
+            wide[index] = le_scalar(&byte_32);
+            assert!(parse_link_signals(&cc, &wide).is_err(), "ds[{index}]");
+        }
+    }
+
+    #[test]
+    fn test_link_signals_pk_commit_mismatch() {
+        let (cc, mut ds) = sample_signals();
+        ds[0] += Scalar::from(1u64);
+        assert!(matches!(
+            parse_link_signals(&cc, &ds),
+            Err(ZkProofError::VerificationFailed { msg }) if msg == "Link verification failed"
+        ));
+    }
+
+    #[test]
+    fn test_smt_root_matches() {
+        let matches = |a: &str, b: &str| smt_root_matches(a.to_string(), b.to_string());
+
+        assert!(matches(&hex(0xabcu64), "0xabc"));
+        assert!(matches(&hex(0xabcu64), "ABC"));
+        assert!(!matches(&hex(0xabcu64), "0xabd"));
+        assert!(!matches(&hex(0u64), "0x0"));
+        assert!(!matches(&hex(0u64), "not hex"));
+        assert!(!matches("not hex", "not hex"));
+        assert!(!matches(&hex(0xabcu64), "not hex"));
     }
 
     /// Integration test: prove + verify both circuits.
@@ -868,11 +1090,133 @@ mod tests {
         let verify_result = verify_user_sig_rs2048(doc_str.clone())?;
         assert!(verify_result, "user_sig_rs2048 verification failed");
 
-        let link_verify_result = link_verify(doc_str.clone())?;
-        assert!(link_verify_result, "link verification failed");
+        let signals = link_verify(doc_str.clone())?;
+
+        let cc_input: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&cc_input_src)?)?;
+        let ds_input: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&ds_input_src)?)?;
+        let dec_hex = |v: &serde_json::Value| hex(v.as_str().unwrap().parse::<BigUint>().unwrap());
+        let bytes_31 = |v: &serde_json::Value| -> Vec<u8> {
+            v.as_array().unwrap()[..31]
+                .iter()
+                .map(|b| b.as_str().unwrap().parse().unwrap())
+                .collect()
+        };
+        assert_eq!(
+            signals.issuer_rsa_modulus,
+            cc_input["issuerRsaModulus"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(dec_hex)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(signals.smt_root, dec_hex(&cc_input["smtRoot"]));
+        assert_eq!(
+            signals.current_time.to_string(),
+            cc_input["currentTime"].as_str().unwrap()
+        );
+        assert_eq!(signals.app_id, bytes_31(&ds_input["appIdTbs"]));
+        assert_eq!(signals.challenge, bytes_31(&ds_input["challengeTbs"]));
+
+        assert_rejected_proofs(&documents_path, &signals)?;
 
         std::fs::remove_file(cc_r1cs_dst)?;
         std::fs::remove_file(ds_r1cs_dst)?;
+
+        Ok(())
+    }
+
+    fn assert_rejected_proofs(
+        documents_path: &std::path::Path,
+        signals: &LinkVerifyResult,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::symlink;
+
+        let tempdir = tempfile::tempdir()?;
+        std::fs::create_dir(tempdir.path().join("keys"))?;
+        let source = make_config(&documents_path.to_string_lossy());
+        let config = make_config(&tempdir.path().to_string_lossy());
+        let cc_vk = config.key_path(CertChainRsa4096::VERIFYING_KEY);
+        let cc_proof = config.artifact_path(CertChainRsa4096::PROOF);
+        let ds_proof = config.artifact_path(UserSigRsa2048::PROOF);
+        symlink(source.key_path(CertChainRsa4096::VERIFYING_KEY), &cc_vk)?;
+        symlink(
+            source.key_path(UserSigRsa2048::VERIFYING_KEY),
+            config.key_path(UserSigRsa2048::VERIFYING_KEY),
+        )?;
+        std::fs::copy(source.artifact_path(UserSigRsa2048::PROOF), &ds_proof)?;
+        let documents = tempdir.path().to_string_lossy().to_string();
+        type Verify = fn(String) -> Result<bool, ZkProofError>;
+        let assert_verification_failed = |case: &str, verify: Verify| {
+            assert!(
+                matches!(
+                    link_verify(documents.clone()),
+                    Err(ZkProofError::VerificationFailed { .. })
+                ),
+                "link_verify: {case}"
+            );
+            assert!(
+                matches!(
+                    verify(documents.clone()),
+                    Err(ZkProofError::VerificationFailed { .. })
+                ),
+                "single verify: {case}"
+            );
+        };
+
+        let edit_public = |proof: &[u8], value: &str| {
+            let value = le_scalar(&smt::parse_hex(value).to_bytes_le());
+            let signed = bincode::serialize(&value).unwrap();
+            let forged = bincode::serialize(&(value + Scalar::from(1u64))).unwrap();
+            let found: Vec<usize> = proof
+                .windows(signed.len())
+                .enumerate()
+                .filter_map(|(at, window)| (window == signed).then_some(at))
+                .collect();
+            assert_eq!(found.len(), 1, "public value must occur once in the proof");
+            let mut edited = proof.to_vec();
+            edited[found[0]..found[0] + forged.len()].copy_from_slice(&forged);
+            edited
+        };
+
+        assert_verification_failed("missing proof", verify_cert_chain_rs4096);
+
+        let proof = std::fs::read(source.artifact_path(CertChainRsa4096::PROOF))?;
+        let user_proof = std::fs::read(source.artifact_path(UserSigRsa2048::PROOF))?;
+        for (case, bytes) in [
+            ("empty proof", Vec::new()),
+            ("truncated proof", proof[..proof.len() / 2].to_vec()),
+            ("user_sig proof", user_proof.clone()),
+            (
+                "edited currentTime",
+                edit_public(&proof, &hex(signals.current_time)),
+            ),
+        ] {
+            std::fs::write(&cc_proof, bytes)?;
+            assert_verification_failed(case, verify_cert_chain_rs4096);
+        }
+        std::fs::write(&cc_proof, &proof)?;
+        link_verify(documents.clone())?;
+
+        for (case, bytes) in [
+            ("empty user_sig proof", Vec::new()),
+            ("cert_chain proof", proof.clone()),
+            (
+                "edited nullifier",
+                edit_public(&user_proof, &signals.nullifier),
+            ),
+        ] {
+            std::fs::write(&ds_proof, bytes)?;
+            assert_verification_failed(case, verify_user_sig_rs2048);
+        }
+
+        std::fs::remove_file(&cc_vk)?;
+        assert!(matches!(
+            link_verify(documents.clone()),
+            Err(ZkProofError::FileNotFound { .. })
+        ));
 
         Ok(())
     }
@@ -976,7 +1320,7 @@ mod tests {
     #[ignore]
     #[test]
     fn test_generate_cert_chain_rs4096_input_e2e() {
-        use ecdsa_spartan2::{circuits::types::Rs4096SignResponse, DEFAULT_CHALLENGE};
+        use ecdsa_spartan2::circuits::types::Rs4096SignResponse;
 
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
@@ -1053,8 +1397,8 @@ mod tests {
         let ds_ok = verify_user_sig_rs2048(documents_path.clone()).unwrap();
         assert!(ds_ok, "user_sig_rs2048 verification failed");
 
-        let linked = link_verify(documents_path.clone()).unwrap();
-        assert!(linked, "link verification failed");
+        let signals = link_verify(documents_path.clone()).unwrap();
+        assert_eq!(signals.challenge, DEFAULT_CHALLENGE);
         println!("All proofs verified successfully");
     }
 }

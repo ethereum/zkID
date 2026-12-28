@@ -94,8 +94,10 @@ Future<bool> verifyUserSigRs2048({required String documentsPath}) => RustLib
     .api
     .openacMobileAppVerifyUserSigRs2048(documentsPath: documentsPath);
 
-/// Verify proofs for cert_chain_rs4096 and user_sig_rs2048 circuits.
-Future<bool> linkVerify({required String documentsPath}) => RustLib.instance.api
+/// Verify both proofs, check that they share a `pk_commit`, and return their public signals.
+Future<LinkVerifyResult> linkVerify({required String documentsPath}) => RustLib
+    .instance
+    .api
     .openacMobileAppLinkVerify(documentsPath: documentsPath);
 
 /// Run complete benchmark pipeline for both cert_chain_rs4096 and user_sig_rs2048 circuits.
@@ -122,6 +124,15 @@ Future<bool> verifySmtProof({
 }) => RustLib.instance.api.openacMobileAppVerifySmtProof(
   proof: proof,
   expectedRoot: expectedRoot,
+);
+
+/// Compare two hex roots as numbers; zero never matches.
+Future<bool> smtRootMatches({
+  required String smtRoot,
+  required String trustedRoot,
+}) => RustLib.instance.api.openacMobileAppSmtRootMatches(
+  smtRoot: smtRoot,
+  trustedRoot: trustedRoot,
 );
 
 /// Parse a @zk-kit/smt v1.0.2-compatible snapshot JSON and return its root.
@@ -231,6 +242,67 @@ class BenchmarkResults {
           verifyingKeyBytes == other.verifyingKeyBytes &&
           proofBytes == other.proofBytes &&
           witnessBytes == other.witnessBytes;
+}
+
+/// Public signals of two valid, linked proofs, which does not mean the holder is accepted.
+/// Field elements are `0x` and 64 hex digits, big-endian.
+class LinkVerifyResult {
+  /// Commitment to the user key, already checked to be equal in both proofs.
+  final String pkCommit;
+
+  /// 34 limbs of 121 bits, least significant first; check them against the trusted CA's modulus.
+  final List<String> issuerRsaModulus;
+
+  /// Revocation root; check it against a trusted, fresh root with `smt_root_matches`.
+  final String smtRoot;
+
+  /// `YYMMDDHHMMSS` in UTC; reject it if it is too old or too far ahead of your own clock.
+  /// See "Verifier time window" in `circom/SPEC.md`.
+  final BigInt currentTime;
+
+  /// Stable per card and app id; check it against the ones you have already accepted.
+  final String nullifier;
+
+  /// The 31 signed bytes, in signing order; check them against your own app id.
+  /// Your app id must not begin with `zkid-s:`.
+  final Uint8List appId;
+
+  /// The 31 signed bytes, in signing order; check them against the unused message you issued.
+  /// See "Session message format" in `circom/SPEC.md`.
+  final Uint8List challenge;
+
+  const LinkVerifyResult({
+    required this.pkCommit,
+    required this.issuerRsaModulus,
+    required this.smtRoot,
+    required this.currentTime,
+    required this.nullifier,
+    required this.appId,
+    required this.challenge,
+  });
+
+  @override
+  int get hashCode =>
+      pkCommit.hashCode ^
+      issuerRsaModulus.hashCode ^
+      smtRoot.hashCode ^
+      currentTime.hashCode ^
+      nullifier.hashCode ^
+      appId.hashCode ^
+      challenge.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LinkVerifyResult &&
+          runtimeType == other.runtimeType &&
+          pkCommit == other.pkCommit &&
+          issuerRsaModulus == other.issuerRsaModulus &&
+          smtRoot == other.smtRoot &&
+          currentTime == other.currentTime &&
+          nullifier == other.nullifier &&
+          appId == other.appId &&
+          challenge == other.challenge;
 }
 
 /// Result of a proving operation with timing and proof metadata.

@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -877061533;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1923263013;
 
 // Section: executor
 
@@ -565,6 +565,43 @@ fn wire__openac_mobile_app__smt_proof_to_circuit_inputs_impl(
         },
     )
 }
+fn wire__openac_mobile_app__smt_root_matches_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "smt_root_matches",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_smt_root = <String>::sse_decode(&mut deserializer);
+            let api_trusted_root = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok(openac_mobile_app::smt_root_matches(
+                        api_smt_root,
+                        api_trusted_root,
+                    ))?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__openac_mobile_app__verify_cert_chain_rs4096_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -685,6 +722,16 @@ const _: fn() = || {
         let _: u64 = BenchmarkResults.witness_bytes;
     }
     {
+        let LinkVerifyResult = None::<openac_mobile_app::LinkVerifyResult>.unwrap();
+        let _: String = LinkVerifyResult.pk_commit;
+        let _: Vec<String> = LinkVerifyResult.issuer_rsa_modulus;
+        let _: String = LinkVerifyResult.smt_root;
+        let _: u64 = LinkVerifyResult.current_time;
+        let _: String = LinkVerifyResult.nullifier;
+        let _: Vec<u8> = LinkVerifyResult.app_id;
+        let _: Vec<u8> = LinkVerifyResult.challenge;
+    }
+    {
         let ProofResult = None::<openac_mobile_app::ProofResult>.unwrap();
         let _: u64 = ProofResult.prove_ms;
         let _: u64 = ProofResult.proof_size_bytes;
@@ -770,6 +817,28 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for openac_mobile_app::LinkVerifyResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pkCommit = <String>::sse_decode(deserializer);
+        let mut var_issuerRsaModulus = <Vec<String>>::sse_decode(deserializer);
+        let mut var_smtRoot = <String>::sse_decode(deserializer);
+        let mut var_currentTime = <u64>::sse_decode(deserializer);
+        let mut var_nullifier = <String>::sse_decode(deserializer);
+        let mut var_appId = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_challenge = <Vec<u8>>::sse_decode(deserializer);
+        return openac_mobile_app::LinkVerifyResult {
+            pk_commit: var_pkCommit,
+            issuer_rsa_modulus: var_issuerRsaModulus,
+            smt_root: var_smtRoot,
+            current_time: var_currentTime,
+            nullifier: var_nullifier,
+            app_id: var_appId,
+            challenge: var_challenge,
+        };
     }
 }
 
@@ -960,14 +1029,15 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        16 => wire__openac_mobile_app__verify_cert_chain_rs4096_impl(
+        16 => wire__openac_mobile_app__smt_root_matches_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__openac_mobile_app__verify_cert_chain_rs4096_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        17 => wire__openac_mobile_app__verify_smt_proof_impl(port, ptr, rust_vec_len, data_len),
-        18 => {
+        18 => wire__openac_mobile_app__verify_smt_proof_impl(port, ptr, rust_vec_len, data_len),
+        19 => {
             wire__openac_mobile_app__verify_user_sig_rs2048_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -1027,6 +1097,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<openac_mobile_app::BenchmarkRe
     for openac_mobile_app::BenchmarkResults
 {
     fn into_into_dart(self) -> FrbWrapper<openac_mobile_app::BenchmarkResults> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<openac_mobile_app::LinkVerifyResult> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.pk_commit.into_into_dart().into_dart(),
+            self.0.issuer_rsa_modulus.into_into_dart().into_dart(),
+            self.0.smt_root.into_into_dart().into_dart(),
+            self.0.current_time.into_into_dart().into_dart(),
+            self.0.nullifier.into_into_dart().into_dart(),
+            self.0.app_id.into_into_dart().into_dart(),
+            self.0.challenge.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<openac_mobile_app::LinkVerifyResult>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<openac_mobile_app::LinkVerifyResult>>
+    for openac_mobile_app::LinkVerifyResult
+{
+    fn into_into_dart(self) -> FrbWrapper<openac_mobile_app::LinkVerifyResult> {
         self.into()
     }
 }
@@ -1143,6 +1239,19 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for openac_mobile_app::LinkVerifyResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.pk_commit, serializer);
+        <Vec<String>>::sse_encode(self.issuer_rsa_modulus, serializer);
+        <String>::sse_encode(self.smt_root, serializer);
+        <u64>::sse_encode(self.current_time, serializer);
+        <String>::sse_encode(self.nullifier, serializer);
+        <Vec<u8>>::sse_encode(self.app_id, serializer);
+        <Vec<u8>>::sse_encode(self.challenge, serializer);
     }
 }
 

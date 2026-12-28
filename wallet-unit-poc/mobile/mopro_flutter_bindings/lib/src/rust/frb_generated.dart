@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => -877061533;
+  int get rustContentHash => 1923263013;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -113,7 +113,9 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> openacMobileAppInitApp();
 
-  Future<bool> openacMobileAppLinkVerify({required String documentsPath});
+  Future<LinkVerifyResult> openacMobileAppLinkVerify({
+    required String documentsPath,
+  });
 
   Future<String> openacMobileAppMoproHelloWorld();
 
@@ -134,6 +136,11 @@ abstract class RustLibApi extends BaseApi {
   Future<SmtCircuitInputs> openacMobileAppSmtProofToCircuitInputs({
     required SmtProof proof,
     required int depth,
+  });
+
+  Future<bool> openacMobileAppSmtRootMatches({
+    required String smtRoot,
+    required String trustedRoot,
   });
 
   Future<bool> openacMobileAppVerifyCertChainRs4096({
@@ -448,7 +455,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
-  Future<bool> openacMobileAppLinkVerify({required String documentsPath}) {
+  Future<LinkVerifyResult> openacMobileAppLinkVerify({
+    required String documentsPath,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -462,7 +471,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
+          decodeSuccessData: sse_decode_link_verify_result,
           decodeErrorData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZkProofError,
         ),
@@ -673,6 +682,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<bool> openacMobileAppSmtRootMatches({
+    required String smtRoot,
+    required String trustedRoot,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(smtRoot, serializer);
+          sse_encode_String(trustedRoot, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kOpenacMobileAppSmtRootMatchesConstMeta,
+        argValues: [smtRoot, trustedRoot],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kOpenacMobileAppSmtRootMatchesConstMeta =>
+      const TaskConstMeta(
+        debugName: "smt_root_matches",
+        argNames: ["smtRoot", "trustedRoot"],
+      );
+
+  @override
   Future<bool> openacMobileAppVerifyCertChainRs4096({
     required String documentsPath,
   }) {
@@ -684,7 +728,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -720,7 +764,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -753,7 +797,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 19,
             port: port_,
           );
         },
@@ -834,6 +878,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SmtProof dco_decode_box_autoadd_smt_proof(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_smt_proof(raw);
+  }
+
+  @protected
+  LinkVerifyResult dco_decode_link_verify_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return LinkVerifyResult(
+      pkCommit: dco_decode_String(arr[0]),
+      issuerRsaModulus: dco_decode_list_String(arr[1]),
+      smtRoot: dco_decode_String(arr[2]),
+      currentTime: dco_decode_u_64(arr[3]),
+      nullifier: dco_decode_String(arr[4]),
+      appId: dco_decode_list_prim_u_8_strict(arr[5]),
+      challenge: dco_decode_list_prim_u_8_strict(arr[6]),
+    );
   }
 
   @protected
@@ -1001,6 +1062,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SmtProof sse_decode_box_autoadd_smt_proof(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_smt_proof(deserializer));
+  }
+
+  @protected
+  LinkVerifyResult sse_decode_link_verify_result(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pkCommit = sse_decode_String(deserializer);
+    var var_issuerRsaModulus = sse_decode_list_String(deserializer);
+    var var_smtRoot = sse_decode_String(deserializer);
+    var var_currentTime = sse_decode_u_64(deserializer);
+    var var_nullifier = sse_decode_String(deserializer);
+    var var_appId = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_challenge = sse_decode_list_prim_u_8_strict(deserializer);
+    return LinkVerifyResult(
+      pkCommit: var_pkCommit,
+      issuerRsaModulus: var_issuerRsaModulus,
+      smtRoot: var_smtRoot,
+      currentTime: var_currentTime,
+      nullifier: var_nullifier,
+      appId: var_appId,
+      challenge: var_challenge,
+    );
   }
 
   @protected
@@ -1193,6 +1275,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_smt_proof(self, serializer);
+  }
+
+  @protected
+  void sse_encode_link_verify_result(
+    LinkVerifyResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.pkCommit, serializer);
+    sse_encode_list_String(self.issuerRsaModulus, serializer);
+    sse_encode_String(self.smtRoot, serializer);
+    sse_encode_u_64(self.currentTime, serializer);
+    sse_encode_String(self.nullifier, serializer);
+    sse_encode_list_prim_u_8_strict(self.appId, serializer);
+    sse_encode_list_prim_u_8_strict(self.challenge, serializer);
   }
 
   @protected
