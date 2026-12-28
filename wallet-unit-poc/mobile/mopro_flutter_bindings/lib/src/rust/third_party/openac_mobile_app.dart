@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 Future<void> initApp() => RustLib.instance.api.openacMobileAppInitApp();
 
@@ -30,13 +30,6 @@ Future<String> setupShowKeys({required String documentsPath}) => RustLib
     .api
     .openacMobileAppSetupShowKeys(documentsPath: documentsPath);
 
-/// Generate shared blinding factors for both circuits
-/// Creates random blinding factors that enable proof reblinding
-Future<String> generateSharedBlinds({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppGenerateSharedBlinds(documentsPath: documentsPath);
-
 /// Generate JWT circuit proof
 /// Runs prep_prove + prove phases using existing keys
 Future<ProofResult> proveJwt({required String documentsPath}) =>
@@ -47,19 +40,13 @@ Future<ProofResult> proveJwt({required String documentsPath}) =>
 Future<ProofResult> proveShow({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppProveShow(documentsPath: documentsPath);
 
-/// Reblind JWT circuit proof
-/// Generates a new unlinkable proof while preserving comm_W_shared
-Future<ProofResult> reblindJwt({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppReblindJwt(documentsPath: documentsPath);
-
-/// Reblind Show circuit proof
-/// Generates a new unlinkable proof while preserving comm_W_shared
-Future<ProofResult> reblindShow({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppReblindShow(documentsPath: documentsPath);
+/// Reblind the saved Prepare and Show proofs with fresh shared blinds and write
+/// the new proofs. Call `prove_show` with the verifier's new nonce before each
+/// presentation, because reblinding keeps the public values.
+Future<ReblindResult> reblindPresentation({required String documentsPath}) =>
+    RustLib.instance.api.openacMobileAppReblindPresentation(
+      documentsPath: documentsPath,
+    );
 
 /// Verify the JWT (Prepare) proof alone.
 ///
@@ -148,8 +135,8 @@ Future<BenchmarkResults> runCompleteBenchmark({
   documentsPath: documentsPath,
 );
 
-/// Get the shared witness commitment for a circuit
-/// Returns hex-encoded commitment that links JWT and Show proofs
+/// Hex shared witness commitment of a circuit's saved instance. The commitments
+/// written by `reblind_presentation` are in its `ReblindResult`.
 Future<String> getCommWShared({
   required String documentsPath,
   required String circuitType,
@@ -493,4 +480,48 @@ class ProofResult {
           totalMs == other.totalMs &&
           proofSizeBytes == other.proofSizeBytes &&
           commWShared == other.commWShared;
+}
+
+/// Timing and size of one presentation written by `reblind_presentation`
+class ReblindResult {
+  final BigInt prepareReblindMs;
+  final BigInt showReblindMs;
+  final BigInt totalMs;
+  final BigInt prepareProofBytes;
+  final BigInt showProofBytes;
+  final String prepareCommWShared;
+  final String showCommWShared;
+
+  const ReblindResult({
+    required this.prepareReblindMs,
+    required this.showReblindMs,
+    required this.totalMs,
+    required this.prepareProofBytes,
+    required this.showProofBytes,
+    required this.prepareCommWShared,
+    required this.showCommWShared,
+  });
+
+  @override
+  int get hashCode =>
+      prepareReblindMs.hashCode ^
+      showReblindMs.hashCode ^
+      totalMs.hashCode ^
+      prepareProofBytes.hashCode ^
+      showProofBytes.hashCode ^
+      prepareCommWShared.hashCode ^
+      showCommWShared.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReblindResult &&
+          runtimeType == other.runtimeType &&
+          prepareReblindMs == other.prepareReblindMs &&
+          showReblindMs == other.showReblindMs &&
+          totalMs == other.totalMs &&
+          prepareProofBytes == other.prepareProofBytes &&
+          showProofBytes == other.showProofBytes &&
+          prepareCommWShared == other.prepareCommWShared &&
+          showCommWShared == other.showCommWShared;
 }

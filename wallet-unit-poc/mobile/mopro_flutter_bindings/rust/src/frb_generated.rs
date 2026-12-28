@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1535002384;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1916003838;
 
 // Section: executor
 
@@ -221,39 +221,6 @@ fn wire__openac_mobile_app__flow_verify_impl(
                         api_show_proof,
                         api_expected,
                     )?;
-                    Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__openac_mobile_app__generate_shared_blinds_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "generate_shared_blinds",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_documents_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, ZkProofError>((move || {
-                    let output_ok = openac_mobile_app::generate_shared_blinds(api_documents_path)?;
                     Ok(output_ok)
                 })())
             }
@@ -493,7 +460,7 @@ fn wire__openac_mobile_app__prove_show_impl(
         },
     )
 }
-fn wire__openac_mobile_app__reblind_jwt_impl(
+fn wire__openac_mobile_app__reblind_presentation_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -501,7 +468,7 @@ fn wire__openac_mobile_app__reblind_jwt_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "reblind_jwt",
+            debug_name: "reblind_presentation",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -519,40 +486,7 @@ fn wire__openac_mobile_app__reblind_jwt_impl(
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ZkProofError>((move || {
-                    let output_ok = openac_mobile_app::reblind_jwt(api_documents_path)?;
-                    Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__openac_mobile_app__reblind_show_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "reblind_show",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_documents_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, ZkProofError>((move || {
-                    let output_ok = openac_mobile_app::reblind_show(api_documents_path)?;
+                    let output_ok = openac_mobile_app::reblind_presentation(api_documents_path)?;
                     Ok(output_ok)
                 })())
             }
@@ -886,6 +820,16 @@ const _: fn() = || {
         let _: u64 = ProofResult.proof_size_bytes;
         let _: String = ProofResult.comm_w_shared;
     }
+    {
+        let ReblindResult = None::<openac_mobile_app::ReblindResult>.unwrap();
+        let _: u64 = ReblindResult.prepare_reblind_ms;
+        let _: u64 = ReblindResult.show_reblind_ms;
+        let _: u64 = ReblindResult.total_ms;
+        let _: u64 = ReblindResult.prepare_proof_bytes;
+        let _: u64 = ReblindResult.show_proof_bytes;
+        let _: String = ReblindResult.prepare_comm_w_shared;
+        let _: String = ReblindResult.show_comm_w_shared;
+    }
 };
 
 // Section: related_funcs
@@ -1126,6 +1070,28 @@ impl SseDecode for openac_mobile_app::ProofResult {
     }
 }
 
+impl SseDecode for openac_mobile_app::ReblindResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_prepareReblindMs = <u64>::sse_decode(deserializer);
+        let mut var_showReblindMs = <u64>::sse_decode(deserializer);
+        let mut var_totalMs = <u64>::sse_decode(deserializer);
+        let mut var_prepareProofBytes = <u64>::sse_decode(deserializer);
+        let mut var_showProofBytes = <u64>::sse_decode(deserializer);
+        let mut var_prepareCommWShared = <String>::sse_decode(deserializer);
+        let mut var_showCommWShared = <String>::sse_decode(deserializer);
+        return openac_mobile_app::ReblindResult {
+            prepare_reblind_ms: var_prepareReblindMs,
+            show_reblind_ms: var_showReblindMs,
+            total_ms: var_totalMs,
+            prepare_proof_bytes: var_prepareProofBytes,
+            show_proof_bytes: var_showProofBytes,
+            prepare_comm_w_shared: var_prepareCommWShared,
+            show_comm_w_shared: var_showCommWShared,
+        };
+    }
+}
+
 impl SseDecode for u64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1178,27 +1144,23 @@ fn pde_ffi_dispatcher_primary_impl(
         3 => wire__openac_mobile_app__flow_present_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__openac_mobile_app__flow_unload_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__openac_mobile_app__flow_verify_impl(port, ptr, rust_vec_len, data_len),
-        6 => {
-            wire__openac_mobile_app__generate_shared_blinds_impl(port, ptr, rust_vec_len, data_len)
-        }
-        7 => wire__openac_mobile_app__get_comm_w_shared_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__openac_mobile_app__init_app_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__openac_mobile_app__load_prepare_key_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__openac_mobile_app__load_show_key_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__openac_mobile_app__mopro_hello_world_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__openac_mobile_app__prove_jwt_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__openac_mobile_app__prove_show_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__openac_mobile_app__reblind_jwt_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__openac_mobile_app__reblind_show_impl(port, ptr, rust_vec_len, data_len),
-        16 => {
+        6 => wire__openac_mobile_app__get_comm_w_shared_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__openac_mobile_app__init_app_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__openac_mobile_app__load_prepare_key_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__openac_mobile_app__load_show_key_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__openac_mobile_app__mopro_hello_world_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__openac_mobile_app__prove_jwt_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__openac_mobile_app__prove_show_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__openac_mobile_app__reblind_presentation_impl(port, ptr, rust_vec_len, data_len),
+        14 => {
             wire__openac_mobile_app__run_complete_benchmark_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__openac_mobile_app__setup_jwt_keys_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__openac_mobile_app__setup_show_keys_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__openac_mobile_app__verify_jwt_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__openac_mobile_app__verify_presentation_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__openac_mobile_app__verify_show_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__openac_mobile_app__zk_error_message_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__openac_mobile_app__setup_jwt_keys_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__openac_mobile_app__setup_show_keys_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__openac_mobile_app__verify_jwt_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__openac_mobile_app__verify_presentation_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__openac_mobile_app__verify_show_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__openac_mobile_app__zk_error_message_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1402,6 +1364,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<openac_mobile_app::ProofResult
         self.into()
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<openac_mobile_app::ReblindResult> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.prepare_reblind_ms.into_into_dart().into_dart(),
+            self.0.show_reblind_ms.into_into_dart().into_dart(),
+            self.0.total_ms.into_into_dart().into_dart(),
+            self.0.prepare_proof_bytes.into_into_dart().into_dart(),
+            self.0.show_proof_bytes.into_into_dart().into_dart(),
+            self.0.prepare_comm_w_shared.into_into_dart().into_dart(),
+            self.0.show_comm_w_shared.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<openac_mobile_app::ReblindResult>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<openac_mobile_app::ReblindResult>>
+    for openac_mobile_app::ReblindResult
+{
+    fn into_into_dart(self) -> FrbWrapper<openac_mobile_app::ReblindResult> {
+        self.into()
+    }
+}
 
 impl SseEncode for ZkProofError {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1554,6 +1542,19 @@ impl SseEncode for openac_mobile_app::ProofResult {
         <u64>::sse_encode(self.total_ms, serializer);
         <u64>::sse_encode(self.proof_size_bytes, serializer);
         <String>::sse_encode(self.comm_w_shared, serializer);
+    }
+}
+
+impl SseEncode for openac_mobile_app::ReblindResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.prepare_reblind_ms, serializer);
+        <u64>::sse_encode(self.show_reblind_ms, serializer);
+        <u64>::sse_encode(self.total_ms, serializer);
+        <u64>::sse_encode(self.prepare_proof_bytes, serializer);
+        <u64>::sse_encode(self.show_proof_bytes, serializer);
+        <String>::sse_encode(self.prepare_comm_w_shared, serializer);
+        <String>::sse_encode(self.show_comm_w_shared, serializer);
     }
 }
 

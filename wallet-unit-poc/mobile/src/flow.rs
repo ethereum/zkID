@@ -70,7 +70,7 @@ fn require<T>(slot: &Option<Arc<T>>, what: &str) -> Result<Arc<T>, ZkProofError>
     })
 }
 
-fn proving_failed(e: impl std::fmt::Debug) -> ZkProofError {
+pub(crate) fn proving_failed(e: impl std::fmt::Debug) -> ZkProofError {
     ZkProofError::ProofGenerationFailed {
         message: format!("{e:?}"),
     }
@@ -108,7 +108,7 @@ pub(crate) fn comm_w_shared_hex(instance: &SplitR1CSInstance<E>) -> String {
         .unwrap_or_default()
 }
 
-fn load_pk(path: &str) -> Result<(ProvingKey, u64), ZkProofError> {
+pub(crate) fn load_pk(path: &str) -> Result<(ProvingKey, u64), ZkProofError> {
     let start = std::time::Instant::now();
     let pk = load_proving_key(path).map_err(|e| ZkProofError::FileNotFound {
         message: format!("Failed to load proving key '{path}': {e}"),
@@ -158,6 +158,21 @@ fn prepare_witness(
     Err(ZkProofError::ProofGenerationFailed {
         message: "built without native-zk: no witness generator".into(),
     })
+}
+
+/// The shared commitment rows both proofs must be reblinded over.
+pub(crate) fn shared_rows(prepare_rows: usize, show_rows: usize) -> Result<usize, ZkProofError> {
+    if prepare_rows != show_rows {
+        return Err(ZkProofError::ProofGenerationFailed {
+            message: format!("prepare has {prepare_rows} shared rows but show has {show_rows}"),
+        });
+    }
+    Ok(prepare_rows)
+}
+
+/// Blinds for one presentation; reusing them would link it to another.
+pub(crate) fn fresh_shared_blinds(rows: usize) -> Vec<Scalar> {
+    (0..rows).map(|_| Scalar::random(&mut OsRng)).collect()
 }
 
 pub fn prepare(
@@ -229,16 +244,11 @@ pub fn present(
         prove_circuit_in_memory(circuit, &show_pk).map_err(proving_failed)?;
     let show_prove_ms = ms_since(start);
 
-    let rows = state.instance.num_shared_rows();
-    if show_instance.num_shared_rows() != rows {
-        return Err(ZkProofError::ProofGenerationFailed {
-            message: format!(
-                "prepare has {rows} shared rows but show has {}",
-                show_instance.num_shared_rows()
-            ),
-        });
-    }
-    let blinds: Vec<Scalar> = (0..rows).map(|_| Scalar::random(&mut OsRng)).collect();
+    let rows = shared_rows(
+        state.instance.num_shared_rows(),
+        show_instance.num_shared_rows(),
+    )?;
+    let blinds = fresh_shared_blinds(rows);
 
     // Reblinding consumes its instance and witness; the stored Prepare state stays reusable.
     let start = std::time::Instant::now();
@@ -441,6 +451,23 @@ mod tests {
     }
 
     #[test]
+    fn fresh_shared_blinds_differ_between_calls() {
+        let a = fresh_shared_blinds(3);
+        assert_eq!(a.len(), 3);
+        assert_ne!(a, fresh_shared_blinds(3));
+    }
+
+    #[test]
+    fn shared_rows_rejects_a_mismatch() {
+        assert_eq!(shared_rows(2, 2).unwrap(), 2);
+        let r = shared_rows(1, 2);
+        assert!(
+            matches!(r, Err(ZkProofError::ProofGenerationFailed { .. })),
+            "{r:?}"
+        );
+    }
+
+    #[test]
     fn prepare_needs_setup_when_nothing_loaded() {
         let _g = lock();
         flow_unload();
@@ -600,6 +627,7 @@ mod e2e_tests {
             assert_ne!(first.show_fingerprint, second.show_fingerprint, "{}", scenario.id);
             assert_eq!(first.prepare_comm_w_shared, first.show_comm_w_shared);
             assert_eq!(second.prepare_comm_w_shared, second.show_comm_w_shared);
+            assert_ne!(first.prepare_comm_w_shared, second.prepare_comm_w_shared);
 
             let expected = &request(&scenario.verify_against).expected;
             let result = flow_verify(
