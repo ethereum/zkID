@@ -61,19 +61,32 @@ Future<ProofResult> reblindShow({required String documentsPath}) => RustLib
     .api
     .openacMobileAppReblindShow(documentsPath: documentsPath);
 
-/// Verify JWT circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the JWT (Prepare) proof alone.
+///
+/// A component-only check, not a presentation decision: it says nothing about
+/// the Show proof, the link between the two, the policy result, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 Future<bool> verifyJwt({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppVerifyJwt(documentsPath: documentsPath);
 
-/// Verify Show circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the Show proof alone.
+///
+/// A component-only check, not a presentation decision: it does not check the
+/// Prepare proof, the link between the two, that the policy result is 1, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 Future<bool> verifyShow({required String documentsPath}) => RustLib.instance.api
     .openacMobileAppVerifyShow(documentsPath: documentsPath);
 
-/// Verify a full presentation: both proofs verify AND commit to the same shared
-/// witness (Item 12). This is the check a verifier must make — verifying the two
-/// proofs separately does not bind them to the same credential.
+/// Check that both proofs verify, they commit to the same shared witness, and
+/// the Show proof's `expressionResult` is 1.
+///
+/// This is NOT a presentation decision. It does not bind the verifier's nonce,
+/// policy, trusted issuer key or expected claim normalization, so a credential
+/// the attacker signed with their own key passes it, and a captured
+/// presentation replays. To accept a credential, use `flow_verify` (or
+/// `flow::verify` with an expected statement), which runs the statement checks.
 Future<bool> verifyPresentation({required String documentsPath}) => RustLib
     .instance
     .api
