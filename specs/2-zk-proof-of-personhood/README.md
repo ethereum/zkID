@@ -617,6 +617,7 @@ The protocol assumes:
 - Freshness of the revocation SMT snapshot (i.e., the snapshot reflects the latest CRL published by the CA). The CertChain circuit verifies the SMT non-inclusion proof against the `smtRoot` public input, so the verifier checks the root matches the latest published value. Freshness depends on the snapshot distribution frequency.
 - The nullifier is derived from the card's RSA signature, which requires possession of the card's private key. An adversary cannot compute nullifiers without possession of the card's private key.
 - Per-session `pk_blind` provides cross-session unlinkability. The blinding value MUST be fresh 248-bit randomness for each session. Reusing `pk_blind` across sessions would allow the verifier to link presentations.
+- The prover's software samples `pk_blind` correctly. No circuit constraint or verifier check enforces this. A proof made with a reused or predictable `pk_blind` verifies like any other.
 - A future version SHOULD add a domain-separation tag to the nullifier's signed message to prevent cross-protocol correlation when the same card key is used by multiple ZK protocols.
 
 ## Privacy and Security Best Practices
@@ -628,6 +629,8 @@ The protocol assumes:
 ## Linkability
 
 The nullifier is only visible to the forum platform verifier. Domain separation via `app_id` is REQUIRED to prevent cross-platform nullifier correlation.
+
+`pk_commit` is a public input. If `pk_blind` is reused with the same key, `pk_commit` repeats and sessions can be linked, across `app_id` values as well. If `pk_blind` is known or predictable, an observer can also recompute `pk_commit` for each candidate public key, for example from a certificate directory, and identify the user. Reusing a secret random `pk_blind` does not allow that.
 
 ## Revocation Witness Privacy
 
