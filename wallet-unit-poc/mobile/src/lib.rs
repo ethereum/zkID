@@ -121,6 +121,11 @@ fn get_file_size(path: impl AsRef<std::path::Path>) -> Result<u64, ZkProofError>
 ///
 /// These are the input files expected by `prove` via `PathConfig::mobile`.
 ///
+/// `tbs` is the app id and `signed_response` the card's signature over it.
+/// `challenge` is the verifier's 31-byte session message (see
+/// `circom/SPEC.md`, "Session message format") and `challenge_signature` the
+/// card's signature over it. Both signatures are base64.
+///
 /// `smt_proof` should be the non-membership proof for the certificate's serial
 /// number, produced by `create_smt_proof_from_gz` / `create_smt_proof`.
 /// Pass `None` to omit SMT revocation checking.
@@ -133,6 +138,7 @@ pub fn generate_cert_chain_rs4096_input(
     smt_snapshot_path: Option<String>,
     output_dir: String,
     challenge: String,
+    challenge_signature: String,
 ) -> Result<String, ZkProofError> {
     let user_cert = CertChainRs4096Circuit::generate_user_cert_from_certb64(&certb64)
         .map_err(|e| ZkProofError::InvalidInput { msg: e.to_string() })?;
@@ -170,13 +176,14 @@ pub fn generate_cert_chain_rs4096_input(
         &issuer_cert,
         &signed_response,
         tbs.as_bytes(),
+        challenge.as_bytes(),
+        &challenge_signature,
         &serial_hex,
         smt_inputs.as_ref(),
         CertChainRsa4096::RSA_K, // k_issuer = 34 (RSA-4096 CA)
         UserSigRsa2048::RSA_K, // k_user   = 17 (RSA-2048 device key)
         MAX_CERT_CHAIN_LENGTH,
         &pk_blind,
-        &challenge,
         &current_time,
     )
     .map_err(|e| ZkProofError::InvalidInput { msg: e.to_string() })?;
@@ -977,6 +984,11 @@ mod tests {
             manifest.join("../ecdsa-spartan2/tests/testdata/rs4096_response_sign.json");
         let response_str = std::fs::read_to_string(&response_path).unwrap();
         let response: Rs4096SignResponse = serde_json::from_str(&response_str).unwrap();
+        let challenge_signature = serde_json::from_str::<serde_json::Value>(&response_str).unwrap()
+            ["result"]["challenge_signed_response"]
+            .as_str()
+            .unwrap()
+            .to_string();
         let certb64 = response.result.cert;
         let signed_response = response.result.signed_response;
         let tbs = std::str::from_utf8(ecdsa_spartan2::DEFAULT_TBS)
@@ -1013,7 +1025,7 @@ mod tests {
             .exists()
             .then(|| snapshot_path.to_string());
 
-        let challenge = DEFAULT_CHALLENGE.to_string();
+        let challenge = std::str::from_utf8(DEFAULT_CHALLENGE).unwrap().to_string();
         let result = generate_cert_chain_rs4096_input(
             certb64,
             signed_response,
@@ -1022,6 +1034,7 @@ mod tests {
             smt_snapshot,
             documents_path.clone(),
             challenge,
+            challenge_signature,
         )
         .unwrap();
         assert!(result.contains("cert_chain"));

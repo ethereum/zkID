@@ -59,6 +59,7 @@ test("@real verifier 500 surfaces on submit and leaves Prove-again reachable", a
   });
   await page.getByTestId("continue-button").click();
   await page.getByTestId("start-proving").click();
+  await page.getByTestId("proving-sign-session").click();
 
   // Proofs generate fine; the 500 hits when the user clicks Send.
   await expect(page.getByTestId("review-send")).toBeVisible({

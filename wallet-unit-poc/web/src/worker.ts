@@ -32,7 +32,7 @@ export interface ProveInput {
   certJson: string;
   userSigJson: string;
   certKind: Kind;
-  /** Verifier-issued per-session field element (decimal string). Forwarded
+  /** Verifier-issued per-session message. Forwarded
    *  back via `proving_complete` for review-screen display. */
   challenge: string;
 }

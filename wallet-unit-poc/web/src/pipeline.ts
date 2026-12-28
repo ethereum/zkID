@@ -1,4 +1,5 @@
-// Main-thread sign-phase pipeline (challenge → sign → smt → build).
+// Main-thread sign-phase pipeline (challenge → sign → smt → build). The card
+// signs twice: the app_id, then the verifier's session message.
 // Returns `ProveInput` for handoff to `/prove`, where proving runs in a
 // cross-origin-isolated Worker.
 
@@ -11,8 +12,8 @@ import type { CircuitKind } from "./manifest";
 import type { Pin } from "./pin";
 import { dispatch } from "./store";
 import { fetchSmtProof, type SmtIssuer } from "./smt-client";
-import { result, steps, type Step } from "./ui";
-import type { Challenge } from "./verifier-client";
+import { awaitSignClick, result, steps, type Step } from "./ui";
+import { isChallengeExpired, type Challenge } from "./verifier-client";
 import type { ProveInput } from "./worker";
 
 export interface CardContext {
@@ -105,11 +106,16 @@ export async function runSignPhasePipeline(
 
   // Popup signing cannot be interrupted; abort on next check. Use cert from
   // `/sign` response, not setup cache, to match actual signing key.
-  const { signatureB64: userSignatureB64, userCertDer: signedUserCertDer } =
-    await stage("sign", async () => {
+  const {
+    userSignatureB64,
+    challengeSignatureB64,
+    userCertDer: signedUserCertDer,
+  } = await stage("sign", async () => {
+    const pin = ctx.pin.consume();
+    const sign = async (tbs: string) => {
       const sig = await signTbs({
-        tbs: challenge.app_id,
-        pin: ctx.pin.consume(),
+        tbs,
+        pin,
         slotDescription: ctx.card.slotDescription,
       });
       if (sig.ret_code !== 0 || sig.last_error !== 0) {
@@ -120,11 +126,30 @@ export async function runSignPhasePipeline(
       if (!sig.certb64) {
         throw new Error("HiPKI sign response missing certb64 (needed to proof-match the signing key)");
       }
-      return {
-        signatureB64: sig.signature,
-        userCertDer: base64ToBytes(sig.certb64),
-      };
-    });
+      return sig;
+    };
+
+    const appIdSig = await sign(challenge.app_id);
+    checkAborted(signal);
+
+    // The second popup needs its own click, or the browser blocks it.
+    setStep("sign", "waiting for the second signature");
+    await awaitSignClick(signal);
+    // The wait has no time limit; don't prove for a challenge that lapsed.
+    if (isChallengeExpired(challenge.expires_at)) {
+      throw new Error("the challenge expired; start proving again");
+    }
+    const sessionSig = await sign(challenge.challenge);
+    if (sessionSig.certb64 !== appIdSig.certb64) {
+      throw new Error("the two signatures came from different certificates");
+    }
+
+    return {
+      userSignatureB64: appIdSig.signature,
+      challengeSignatureB64: sessionSig.signature,
+      userCertDer: base64ToBytes(appIdSig.certb64),
+    };
+  });
   checkAborted(signal);
 
   await ensureWasm();
@@ -155,7 +180,8 @@ export async function runSignPhasePipeline(
       userSignatureB64,
       appIdBytes,
       smtInputs,
-      challenge: challenge.challenge,
+      challengeBytes: new TextEncoder().encode(challenge.challenge),
+      challengeSignatureB64,
     }),
   );
   checkAborted(signal);

@@ -18,6 +18,11 @@ Future<void> initApp() => RustLib.instance.api.openacMobileAppInitApp();
 ///
 /// These are the input files expected by `prove` via `PathConfig::mobile`.
 ///
+/// `tbs` is the app id and `signed_response` the card's signature over it.
+/// `challenge` is the verifier's 31-byte session message (see
+/// `circom/SPEC.md`, "Session message format") and `challenge_signature` the
+/// card's signature over it. Both signatures are base64.
+///
 /// `smt_proof` should be the non-membership proof for the certificate's serial
 /// number, produced by `create_smt_proof_from_gz` / `create_smt_proof`.
 /// Pass `None` to omit SMT revocation checking.
@@ -29,6 +34,7 @@ Future<String> generateCertChainRs4096Input({
   String? smtSnapshotPath,
   required String outputDir,
   required String challenge,
+  required String challengeSignature,
 }) => RustLib.instance.api.openacMobileAppGenerateCertChainRs4096Input(
   certb64: certb64,
   signedResponse: signedResponse,
@@ -37,6 +43,7 @@ Future<String> generateCertChainRs4096Input({
   smtSnapshotPath: smtSnapshotPath,
   outputDir: outputDir,
   challenge: challenge,
+  challengeSignature: challengeSignature,
 );
 
 /// Setup circuit keys for both cert_chain_rs4096 and user_sig_rs2048.

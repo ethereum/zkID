@@ -57,6 +57,7 @@ test("@real full flow reaches result and holds proof on review gate", async ({ p
   await expect(page.getByTestId("start-proving")).toBeVisible();
   await expect(page.getByTestId("ready-card")).toBeVisible();
   await page.getByTestId("start-proving").click();
+  await page.getByTestId("proving-sign-session").click();
 
   // Review gate — proofs are held in memory; user must explicitly Send.
   await expect(page.getByTestId("review-send")).toBeVisible({
@@ -95,6 +96,7 @@ test("@real retry from review routes through setup for PIN re-verify (no submit)
   });
   await page.getByTestId("continue-button").click();
   await page.getByTestId("start-proving").click();
+  await page.getByTestId("proving-sign-session").click();
   await expect(page.getByTestId("review-send")).toBeVisible({
     timeout: 10 * 60_000,
   });

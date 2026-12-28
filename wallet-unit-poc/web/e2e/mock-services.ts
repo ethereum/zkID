@@ -27,6 +27,9 @@ const SIGN_FIXTURE_RAW = readFileSync(
   "utf8",
 );
 
+/** Same as `DEFAULT_CHALLENGE`, so the fixture's signature covers it. */
+const SESSION_MESSAGE = "zkid-s:fixtureSessionMessage012";
+
 /** Patch Rust fixture gaps needed by the web setup flow (`slotDescription`,
  *  token `serialNumber`, and user-cert `sn`) without mutating shared testdata. */
 const PKCS11_FIXTURE = (() => {
@@ -88,6 +91,7 @@ export async function installMockServices(
     pkcs11Fixture: PKCS11_FIXTURE,
     signFixture: SIGN_FIXTURE_RAW,
     signRejectsPin: opts.signRejectsPin ?? false,
+    sessionMessage: SESSION_MESSAGE,
   });
 
   await installSmtTestEngine(page, {
@@ -108,8 +112,8 @@ export async function installMockServices(
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        challenge: "215078321887317284868454961554019057364",
-        app_id: "deadbeefcafebabe1234567890abcde",
+        challenge: SESSION_MESSAGE,
+        app_id: "e775f2805fb993e05a208dbff15d1c1", // DEFAULT_TBS
         expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
       }),
     });
@@ -288,6 +292,7 @@ interface PopupHandlerOpts {
   pkcs11Fixture: string;
   signFixture: string;
   signRejectsPin: boolean;
+  sessionMessage: string;
 }
 
 /** Install popup handler before app boot; keep closure payload JSON-safe. */
@@ -296,7 +301,8 @@ async function installHipkiPopupHandler(
   opts: PopupHandlerOpts,
 ): Promise<void> {
   await page.addInitScript((injected) => {
-    const { pkcs11Fixture, signFixture, signRejectsPin } = injected;
+    const { pkcs11Fixture, signFixture, signRejectsPin, sessionMessage } =
+      injected;
     interface HandlerGlobal {
       __HIPKI_TEST_HANDLER__?: (
         payload: Record<string, unknown>,
@@ -315,6 +321,13 @@ async function installHipkiPopupHandler(
             ...fixture,
             ret_code: 1,
             last_error: 0x6982,
+          });
+        }
+        if (payload.tbs === sessionMessage) {
+          const fixture = JSON.parse(signFixture) as Record<string, unknown>;
+          return JSON.stringify({
+            ...fixture,
+            signature: fixture.challenge_signature,
           });
         }
         return signFixture;

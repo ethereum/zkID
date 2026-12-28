@@ -23,7 +23,7 @@ Start    Continue  Start    (auto)    Send     (auto)      Prove again
   **Continue to proving** button is disabled until all four are green.
 - **Ready** is a confirmation gate before proving starts (and before opening
   the HiPKI signing popup).
-- **Proving** runs 6 steps: fetch challenge → sign with card → check
+- **Proving** runs 6 steps: fetch challenge → sign with card (app ID, then session message) → check
   revocation locally → build inputs → prove cert-chain → prove user-sig.
   Per-step durations appear as each step completes. Cancel returns the
   user to setup. The revocation step queries an SMT that was rebuilt
@@ -166,7 +166,8 @@ configurable via a `VITE_*` env var (see `.env.example`):
 | HiPKI LocalSignServer     | `VITE_HIPKI_BASE_URL`              | `http://localhost:61161`         | `pkcs11info` + `sign` via popupForm postMessage    |
 | `moica-revocation-smt`    | (dev proxy)                        | `/smt-snapshot` → GH release     | Binary SMT snapshot + `smt.wasm` (read-only asset) |
 
-The 31-byte `app_id` and per-session `challenge` are returned by `POST /challenge` —
+The 31-byte `app_id` and per-session `challenge` (format in
+[`circom/SPEC.md`](../circom/SPEC.md#session-message-format)) are returned by `POST /challenge` —
 no client-side env var. To change `app_id`, set `APP_ID` on the verifier.
 
 The revocation-tree path replaces the previous `moica-revocation-smt` REST
@@ -240,7 +241,8 @@ thread pool can both work:
 | `/prove` | `same-origin`                | `true`                | Worker warmup + witness + prove (rayon threads)   |
 
 When the user clicks **Start proving** on `/`, the sign-phase pipeline runs
-(challenge → sign → SMT → build) and hands off `ProveInput` via
+(challenge → sign → SMT → build; the second signature waits for a click on
+**Sign session message**) and hands off `ProveInput` via
 `sessionStorage` (see `src/storage-handoff.ts`). Navigation to `/prove` enters
 the isolated document, where a fresh Worker warms up and proves. Hosts that
 cannot serve path-scoped headers fall back to single-threaded mode.

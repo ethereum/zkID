@@ -29,7 +29,7 @@ const RS4096_SIGN_RESPONSE_PATH: &str =
     "../ecdsa-spartan2/tests/testdata/rs4096_response_sign.json";
 const RS4096_CA_PATH: &str = "../ecdsa-spartan2/tests/testdata/test_ca_rs4096.der";
 
-fn rs2048_fixtures() -> (Vec<u8>, Vec<u8>, String, String) {
+fn rs2048_fixtures() -> (Vec<u8>, Vec<u8>, String, String, String) {
     let sign: CardSignResponse = serde_json::from_str(
         &std::fs::read_to_string(SIGN_RESPONSE_PATH).expect("read sign fixture"),
     )
@@ -39,6 +39,14 @@ fn rs2048_fixtures() -> (Vec<u8>, Vec<u8>, String, String) {
         &std::fs::read_to_string(PKCS11_RESPONSE_PATH).expect("read pkcs11 fixture"),
     )
     .expect("parse pkcs11 fixture");
+
+    let challenge_signature = serde_json::from_str::<serde_json::Value>(
+        &std::fs::read_to_string(SIGN_RESPONSE_PATH).expect("read sign fixture"),
+    )
+    .expect("parse sign fixture")["challenge_signature"]
+        .as_str()
+        .expect("sign fixture has no challenge_signature")
+        .to_string();
 
     let user_cert = generate_user_cert_from_certb64(&sign.certb64).expect("user cert");
     let issuer_cert = extract_issuer_cert(&pkcs11).expect("issuer cert");
@@ -50,15 +58,24 @@ fn rs2048_fixtures() -> (Vec<u8>, Vec<u8>, String, String) {
         user_cert.to_der().expect("user DER"),
         issuer_cert.to_der().expect("issuer DER"),
         sign.signature,
+        challenge_signature,
         serial_hex,
     )
 }
 
-fn rs4096_fixtures() -> (Vec<u8>, Vec<u8>, String, String) {
+fn rs4096_fixtures() -> (Vec<u8>, Vec<u8>, String, String, String) {
     let response: Rs4096SignResponse = serde_json::from_str(
         &std::fs::read_to_string(RS4096_SIGN_RESPONSE_PATH).expect("read RS4096 sign fixture"),
     )
     .expect("parse RS4096 sign fixture");
+
+    let challenge_signature = serde_json::from_str::<serde_json::Value>(
+        &std::fs::read_to_string(RS4096_SIGN_RESPONSE_PATH).expect("read RS4096 sign fixture"),
+    )
+    .expect("parse RS4096 sign fixture")["result"]["challenge_signed_response"]
+        .as_str()
+        .expect("RS4096 sign fixture has no challenge_signed_response")
+        .to_string();
 
     let issuer_cert =
         Certificate::from_der(&std::fs::read(RS4096_CA_PATH).expect("read RS4096 CA DER"))
@@ -71,6 +88,7 @@ fn rs4096_fixtures() -> (Vec<u8>, Vec<u8>, String, String) {
         user_cert.to_der().expect("user DER"),
         issuer_cert.to_der().expect("issuer DER"),
         response.result.signed_response,
+        challenge_signature,
         serial_hex,
     )
 }
@@ -80,6 +98,7 @@ fn assert_split_inputs_match(
     user_der: &[u8],
     issuer_der: &[u8],
     sig_b64: &str,
+    challenge_sig_b64: &str,
     serial_hex: &str,
     smt_inputs: Option<&SmtCircuitInputs>,
     k_issuer: usize,
@@ -88,16 +107,16 @@ fn assert_split_inputs_match(
     let issuer_cert = Certificate::from_der(issuer_der).expect("issuer parse");
 
     let (native_cert, native_user_sig) = generate_split_inputs(
-        &user_cert, &issuer_cert, sig_b64, DEFAULT_TBS, serial_hex,
+        &user_cert, &issuer_cert, sig_b64, DEFAULT_TBS, DEFAULT_CHALLENGE, challenge_sig_b64, serial_hex,
         smt_inputs, k_issuer, 17, MAX_CERT_CHAIN_LENGTH,
-        TEST_PK_BLIND, DEFAULT_CHALLENGE, DEFAULT_CURRENT_TIME,
+        TEST_PK_BLIND, DEFAULT_CURRENT_TIME,
     )
     .expect("native generate_split_inputs");
 
     let wasm_out = build_split_inputs_native_for_test(
-        user_der, issuer_der, sig_b64, DEFAULT_TBS, serial_hex,
+        user_der, issuer_der, sig_b64, DEFAULT_TBS, DEFAULT_CHALLENGE, challenge_sig_b64, serial_hex,
         smt_inputs, k_issuer, 17, MAX_CERT_CHAIN_LENGTH,
-        TEST_PK_BLIND, DEFAULT_CHALLENGE, DEFAULT_CURRENT_TIME,
+        TEST_PK_BLIND, DEFAULT_CURRENT_TIME,
     )
     .expect("wasm crate build_split_inputs");
 
@@ -133,17 +152,17 @@ fn synthetic_smt_inputs() -> SmtCircuitInputs {
 
 #[test]
 fn cert_chain_rs2048_input_builder_drift() {
-    let (user_der, issuer_der, sig_b64, serial_hex) = rs2048_fixtures();
+    let (user_der, issuer_der, sig_b64, challenge_sig_b64, serial_hex) = rs2048_fixtures();
     assert_split_inputs_match(
-        "rs2048", &user_der, &issuer_der, &sig_b64, &serial_hex, None, 17,
+        "rs2048", &user_der, &issuer_der, &sig_b64, &challenge_sig_b64, &serial_hex, None, 17,
     );
 }
 
 #[test]
 fn cert_chain_rs4096_input_builder_drift() {
-    let (user_der, issuer_der, sig_b64, serial_hex) = rs4096_fixtures();
+    let (user_der, issuer_der, sig_b64, challenge_sig_b64, serial_hex) = rs4096_fixtures();
     assert_split_inputs_match(
-        "rs4096", &user_der, &issuer_der, &sig_b64, &serial_hex, None, 34,
+        "rs4096", &user_der, &issuer_der, &sig_b64, &challenge_sig_b64, &serial_hex, None, 34,
     );
 }
 
@@ -152,13 +171,14 @@ fn cert_chain_rs4096_input_builder_drift() {
 /// deserializers) fails CI instead of reaching the browser.
 #[test]
 fn cert_chain_rs2048_input_builder_drift_with_smt() {
-    let (user_der, issuer_der, sig_b64, serial_hex) = rs2048_fixtures();
+    let (user_der, issuer_der, sig_b64, challenge_sig_b64, serial_hex) = rs2048_fixtures();
     let smt = synthetic_smt_inputs();
     assert_split_inputs_match(
         "rs2048+smt",
         &user_der,
         &issuer_der,
         &sig_b64,
+        &challenge_sig_b64,
         &serial_hex,
         Some(&smt),
         17,

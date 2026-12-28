@@ -38,7 +38,7 @@ CI runs this under `.github/workflows/web-tests.yaml` alongside the drift guard.
   (decimal string) bound into the user-sig proof. `current_time` is the
   decimal string `YYMMDDHHMMSS` (UTC) that the cert-chain circuit checks the
   certificate's validity period against. Circuit B also emits
-  `nullifier = ChunkedPoseidonP256(user_rsa_signature)`, deterministic per
+  `nullifier = ChunkedPoseidonP256(app_id_signature)`, deterministic per
   `(card, app_id_bytes)`.
 - `APP_ID_LEN = 31` — re-exported constant; `app_id_bytes` must be exactly
   this length.
