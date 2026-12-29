@@ -85,6 +85,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProofResult dco_decode_proof_result(dynamic raw);
 
   @protected
+  ReblindResult dco_decode_reblind_result(dynamic raw);
+
+  @protected
   BigInt dco_decode_u_64(dynamic raw);
 
   @protected
@@ -158,6 +161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProofResult sse_decode_proof_result(SseDeserializer deserializer);
+
+  @protected
+  ReblindResult sse_decode_reblind_result(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer);
@@ -254,6 +260,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_proof_result(ProofResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_reblind_result(ReblindResult self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_64(BigInt self, SseSerializer serializer);

@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 Future<void> initApp() => RustLib.instance.api.openacMobileAppInitApp();
 
@@ -30,13 +30,6 @@ Future<String> setupShowKeys({required String documentsPath}) => RustLib
     .api
     .openacMobileAppSetupShowKeys(documentsPath: documentsPath);
 
-/// Generate shared blinding factors for both circuits
-/// Creates random blinding factors that enable proof reblinding
-Future<String> generateSharedBlinds({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppGenerateSharedBlinds(documentsPath: documentsPath);
-
 /// Generate JWT circuit proof
 /// Runs prep_prove + prove phases using existing keys
 Future<ProofResult> proveJwt({required String documentsPath}) =>
@@ -47,33 +40,39 @@ Future<ProofResult> proveJwt({required String documentsPath}) =>
 Future<ProofResult> proveShow({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppProveShow(documentsPath: documentsPath);
 
-/// Reblind JWT circuit proof
-/// Generates a new unlinkable proof while preserving comm_W_shared
-Future<ProofResult> reblindJwt({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppReblindJwt(documentsPath: documentsPath);
+/// Writes the saved Prepare and Show proofs again with fresh shared blinds.
+/// Each presentation needs its own `prove_show`, which is tied to one nonce.
+Future<ReblindResult> reblindPresentation({required String documentsPath}) =>
+    RustLib.instance.api.openacMobileAppReblindPresentation(
+      documentsPath: documentsPath,
+    );
 
-/// Reblind Show circuit proof
-/// Generates a new unlinkable proof while preserving comm_W_shared
-Future<ProofResult> reblindShow({required String documentsPath}) => RustLib
-    .instance
-    .api
-    .openacMobileAppReblindShow(documentsPath: documentsPath);
-
-/// Verify JWT circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the JWT (Prepare) proof alone.
+///
+/// A component-only check, not a presentation decision: it says nothing about
+/// the Show proof, the link between the two, the policy result, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 Future<bool> verifyJwt({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppVerifyJwt(documentsPath: documentsPath);
 
-/// Verify Show circuit proof
-/// Verifies the proof using the verifying key
+/// Verify the Show proof alone.
+///
+/// A component-only check, not a presentation decision: it does not check the
+/// Prepare proof, the link between the two, that the policy result is 1, or the
+/// verifier's nonce, policy, issuer key and expected normalization. To accept a
+/// credential, use `flow_verify` (or `flow::verify` with an expected statement).
 Future<bool> verifyShow({required String documentsPath}) => RustLib.instance.api
     .openacMobileAppVerifyShow(documentsPath: documentsPath);
 
-/// Verify a full presentation: both proofs verify AND commit to the same shared
-/// witness (Item 12). This is the check a verifier must make — verifying the two
-/// proofs separately does not bind them to the same credential.
+/// Check that both proofs verify, they commit to the same shared witness, and
+/// the Show proof's `expressionResult` is 1.
+///
+/// This is NOT a presentation decision. It does not bind the verifier's nonce,
+/// policy, trusted issuer key or expected claim normalization, so a credential
+/// the attacker signed with their own key passes it, and a captured
+/// presentation replays. To accept a credential, use `flow_verify` (or
+/// `flow::verify` with an expected statement), which runs the statement checks.
 Future<bool> verifyPresentation({required String documentsPath}) => RustLib
     .instance
     .api
@@ -135,8 +134,8 @@ Future<BenchmarkResults> runCompleteBenchmark({
   documentsPath: documentsPath,
 );
 
-/// Get the shared witness commitment for a circuit
-/// Returns hex-encoded commitment that links JWT and Show proofs
+/// Hex shared witness commitment of a saved instance. The proofs written by
+/// `reblind_presentation` have different commitments.
 Future<String> getCommWShared({
   required String documentsPath,
   required String circuitType,
@@ -480,4 +479,47 @@ class ProofResult {
           totalMs == other.totalMs &&
           proofSizeBytes == other.proofSizeBytes &&
           commWShared == other.commWShared;
+}
+
+class ReblindResult {
+  final BigInt prepareReblindMs;
+  final BigInt showReblindMs;
+  final BigInt totalMs;
+  final BigInt prepareProofBytes;
+  final BigInt showProofBytes;
+  final String prepareCommWShared;
+  final String showCommWShared;
+
+  const ReblindResult({
+    required this.prepareReblindMs,
+    required this.showReblindMs,
+    required this.totalMs,
+    required this.prepareProofBytes,
+    required this.showProofBytes,
+    required this.prepareCommWShared,
+    required this.showCommWShared,
+  });
+
+  @override
+  int get hashCode =>
+      prepareReblindMs.hashCode ^
+      showReblindMs.hashCode ^
+      totalMs.hashCode ^
+      prepareProofBytes.hashCode ^
+      showProofBytes.hashCode ^
+      prepareCommWShared.hashCode ^
+      showCommWShared.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReblindResult &&
+          runtimeType == other.runtimeType &&
+          prepareReblindMs == other.prepareReblindMs &&
+          showReblindMs == other.showReblindMs &&
+          totalMs == other.totalMs &&
+          prepareProofBytes == other.prepareProofBytes &&
+          showProofBytes == other.showProofBytes &&
+          prepareCommWShared == other.prepareCommWShared &&
+          showCommWShared == other.showCommWShared;
 }

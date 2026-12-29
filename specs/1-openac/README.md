@@ -154,6 +154,9 @@ Implementations MUST make the following trust boundaries explicit:
   public key or issuer allowlist used for acceptance.
 - The holder is responsible for protecting credential contents and the
   device-binding private key.
+- The holder's wallet is responsible for re-randomizing every presentation with
+  fresh randomness. The verifier cannot enforce this: a presentation that
+  reuses randomness verifies like any other.
 - The proving backend MUST NOT be assumed trusted beyond correct execution of
   the chosen proving system.
 
@@ -623,7 +626,11 @@ The holder MUST:
    - primitive predicates
    - logic expression tokens
 5. Produce a `Show` proof linked to the selected `Prepare` state.
-6. Return a presentation proof bundle to the verifier.
+6. Re-randomize the `Prepare` proof and the shared-witness commitment of both
+   proofs with randomness sampled from a cryptographically secure source for
+   this presentation only. Use the same blinding value for that commitment in
+   both proofs, so that they stay linked.
+7. Return a presentation proof bundle to the verifier.
 
 ### 3. Verify
 
@@ -816,6 +823,16 @@ commitment equality between `Prepare` and `Show` binds the device key
 used in `Prepare` to the device-binding signature verified in `Show`
 without exposing a stable identifier across sessions; see
 [Show Public Outputs](#show-public-outputs).
+
+Unlinkability across presentations depends on the wallet. If two presentations
+of the same credential are re-randomized with the same blinding value, they
+carry the same shared-witness commitment, and anyone who sees both can link
+them. No constraint in `Prepare` or `Show` and no verifier check enforces
+freshness.
+
+A blinding value that an observer knows or can predict is a separate, stronger
+failure. The commitment then no longer hides the shared witness, and the
+observer can test candidate device keys and claim values against it.
 
 Implementers MUST treat any future addition of stable device-derived
 public values as a privacy regression: such values let a verifier link

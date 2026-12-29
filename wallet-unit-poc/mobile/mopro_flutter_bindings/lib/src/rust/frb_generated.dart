@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => -1535002384;
+  int get rustContentHash => 1916003838;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -101,10 +101,6 @@ abstract class RustLibApi extends BaseApi {
     required FlowExpectedStatement expected,
   });
 
-  Future<String> openacMobileAppGenerateSharedBlinds({
-    required String documentsPath,
-  });
-
   Future<String> openacMobileAppGetCommWShared({
     required String documentsPath,
     required String circuitType,
@@ -122,11 +118,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<ProofResult> openacMobileAppProveShow({required String documentsPath});
 
-  Future<ProofResult> openacMobileAppReblindJwt({
-    required String documentsPath,
-  });
-
-  Future<ProofResult> openacMobileAppReblindShow({
+  Future<ReblindResult> openacMobileAppReblindPresentation({
     required String documentsPath,
   });
 
@@ -335,40 +327,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<String> openacMobileAppGenerateSharedBlinds({
-    required String documentsPath,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(documentsPath, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 6,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
-          decodeErrorData:
-              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZkProofError,
-        ),
-        constMeta: kOpenacMobileAppGenerateSharedBlindsConstMeta,
-        argValues: [documentsPath],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kOpenacMobileAppGenerateSharedBlindsConstMeta =>
-      const TaskConstMeta(
-        debugName: "generate_shared_blinds",
-        argNames: ["documentsPath"],
-      );
-
-  @override
   Future<String> openacMobileAppGetCommWShared({
     required String documentsPath,
     required String circuitType,
@@ -382,7 +340,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 6,
             port: port_,
           );
         },
@@ -413,7 +371,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 7,
             port: port_,
           );
         },
@@ -441,7 +399,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 8,
             port: port_,
           );
         },
@@ -470,7 +428,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 9,
             port: port_,
           );
         },
@@ -498,7 +456,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 10,
             port: port_,
           );
         },
@@ -526,7 +484,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 11,
             port: port_,
           );
         },
@@ -557,7 +515,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 12,
             port: port_,
           );
         },
@@ -577,7 +535,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "prove_show", argNames: ["documentsPath"]);
 
   @override
-  Future<ProofResult> openacMobileAppReblindJwt({
+  Future<ReblindResult> openacMobileAppReblindPresentation({
     required String documentsPath,
   }) {
     return handler.executeNormal(
@@ -588,59 +546,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 13,
             port: port_,
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_proof_result,
+          decodeSuccessData: sse_decode_reblind_result,
           decodeErrorData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZkProofError,
         ),
-        constMeta: kOpenacMobileAppReblindJwtConstMeta,
+        constMeta: kOpenacMobileAppReblindPresentationConstMeta,
         argValues: [documentsPath],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kOpenacMobileAppReblindJwtConstMeta => const TaskConstMeta(
-    debugName: "reblind_jwt",
-    argNames: ["documentsPath"],
-  );
-
-  @override
-  Future<ProofResult> openacMobileAppReblindShow({
-    required String documentsPath,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(documentsPath, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 15,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_proof_result,
-          decodeErrorData:
-              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZkProofError,
-        ),
-        constMeta: kOpenacMobileAppReblindShowConstMeta,
-        argValues: [documentsPath],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kOpenacMobileAppReblindShowConstMeta => const TaskConstMeta(
-    debugName: "reblind_show",
-    argNames: ["documentsPath"],
-  );
+  TaskConstMeta get kOpenacMobileAppReblindPresentationConstMeta =>
+      const TaskConstMeta(
+        debugName: "reblind_presentation",
+        argNames: ["documentsPath"],
+      );
 
   @override
   Future<BenchmarkResults> openacMobileAppRunCompleteBenchmark({
@@ -654,7 +580,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 14,
             port: port_,
           );
         },
@@ -686,7 +612,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 15,
             port: port_,
           );
         },
@@ -718,7 +644,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 16,
             port: port_,
           );
         },
@@ -750,7 +676,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 17,
             port: port_,
           );
         },
@@ -781,7 +707,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 18,
             port: port_,
           );
         },
@@ -813,7 +739,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 19,
             port: port_,
           );
         },
@@ -847,7 +773,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 20,
             port: port_,
           );
         },
@@ -1057,6 +983,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       totalMs: dco_decode_u_64(arr[2]),
       proofSizeBytes: dco_decode_u_64(arr[3]),
       commWShared: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  ReblindResult dco_decode_reblind_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ReblindResult(
+      prepareReblindMs: dco_decode_u_64(arr[0]),
+      showReblindMs: dco_decode_u_64(arr[1]),
+      totalMs: dco_decode_u_64(arr[2]),
+      prepareProofBytes: dco_decode_u_64(arr[3]),
+      showProofBytes: dco_decode_u_64(arr[4]),
+      prepareCommWShared: dco_decode_String(arr[5]),
+      showCommWShared: dco_decode_String(arr[6]),
     );
   }
 
@@ -1337,6 +1280,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ReblindResult sse_decode_reblind_result(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_prepareReblindMs = sse_decode_u_64(deserializer);
+    var var_showReblindMs = sse_decode_u_64(deserializer);
+    var var_totalMs = sse_decode_u_64(deserializer);
+    var var_prepareProofBytes = sse_decode_u_64(deserializer);
+    var var_showProofBytes = sse_decode_u_64(deserializer);
+    var var_prepareCommWShared = sse_decode_String(deserializer);
+    var var_showCommWShared = sse_decode_String(deserializer);
+    return ReblindResult(
+      prepareReblindMs: var_prepareReblindMs,
+      showReblindMs: var_showReblindMs,
+      totalMs: var_totalMs,
+      prepareProofBytes: var_prepareProofBytes,
+      showProofBytes: var_showProofBytes,
+      prepareCommWShared: var_prepareCommWShared,
+      showCommWShared: var_showCommWShared,
+    );
+  }
+
+  @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getBigUint64();
@@ -1565,6 +1529,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.totalMs, serializer);
     sse_encode_u_64(self.proofSizeBytes, serializer);
     sse_encode_String(self.commWShared, serializer);
+  }
+
+  @protected
+  void sse_encode_reblind_result(ReblindResult self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.prepareReblindMs, serializer);
+    sse_encode_u_64(self.showReblindMs, serializer);
+    sse_encode_u_64(self.totalMs, serializer);
+    sse_encode_u_64(self.prepareProofBytes, serializer);
+    sse_encode_u_64(self.showProofBytes, serializer);
+    sse_encode_String(self.prepareCommWShared, serializer);
+    sse_encode_String(self.showCommWShared, serializer);
   }
 
   @protected
