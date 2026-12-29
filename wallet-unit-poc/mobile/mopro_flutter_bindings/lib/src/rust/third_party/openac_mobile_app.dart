@@ -40,9 +40,8 @@ Future<ProofResult> proveJwt({required String documentsPath}) =>
 Future<ProofResult> proveShow({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppProveShow(documentsPath: documentsPath);
 
-/// Reblind the saved Prepare and Show proofs with fresh shared blinds and write
-/// the new proofs. Call `prove_show` with the verifier's new nonce before each
-/// presentation, because reblinding keeps the public values.
+/// Writes the saved Prepare and Show proofs again with fresh shared blinds.
+/// Each presentation needs its own `prove_show`, which is tied to one nonce.
 Future<ReblindResult> reblindPresentation({required String documentsPath}) =>
     RustLib.instance.api.openacMobileAppReblindPresentation(
       documentsPath: documentsPath,
@@ -135,8 +134,8 @@ Future<BenchmarkResults> runCompleteBenchmark({
   documentsPath: documentsPath,
 );
 
-/// Hex shared witness commitment of a circuit's saved instance. The commitments
-/// written by `reblind_presentation` are in its `ReblindResult`.
+/// Hex shared witness commitment of a saved instance. The proofs written by
+/// `reblind_presentation` have different commitments.
 Future<String> getCommWShared({
   required String documentsPath,
   required String circuitType,
@@ -482,7 +481,6 @@ class ProofResult {
           commWShared == other.commWShared;
 }
 
-/// Timing and size of one presentation written by `reblind_presentation`
 class ReblindResult {
   final BigInt prepareReblindMs;
   final BigInt showReblindMs;

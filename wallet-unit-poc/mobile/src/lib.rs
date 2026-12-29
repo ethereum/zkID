@@ -40,7 +40,6 @@ pub struct ProofResult {
     pub comm_w_shared: String,
 }
 
-/// Timing and size of one presentation written by `reblind_presentation`
 #[derive(Debug)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ReblindResult {
@@ -322,9 +321,8 @@ pub fn prove_show(documents_path: String) -> Result<ProofResult, ZkProofError> {
 // Reblind Operations
 // ============================================================================
 
-/// Reblind the saved Prepare and Show proofs with fresh shared blinds and write
-/// the new proofs. Call `prove_show` with the verifier's new nonce before each
-/// presentation, because reblinding keeps the public values.
+/// Writes the saved Prepare and Show proofs again with fresh shared blinds.
+/// Each presentation needs its own `prove_show`, which is tied to one nonce.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn reblind_presentation(documents_path: String) -> Result<ReblindResult, ZkProofError> {
     let config = make_config(&documents_path);
@@ -350,7 +348,7 @@ pub fn reblind_presentation(documents_path: String) -> Result<ReblindResult, ZkP
     )?;
     let blinds = flow::fresh_shared_blinds(rows);
 
-    // Each proving key is dropped before the next one loads.
+    // Proving keys are large, so only one is in memory at a time.
     let reblind = |key: &str, instance, witness| {
         let (pk, _) = flow::load_pk(&config.key_path(key).to_string_lossy())?;
         let start = std::time::Instant::now();
@@ -781,8 +779,8 @@ pub fn run_complete_benchmark(
 // Inspection Operations
 // ============================================================================
 
-/// Hex shared witness commitment of a circuit's saved instance. The commitments
-/// written by `reblind_presentation` are in its `ReblindResult`.
+/// Hex shared witness commitment of a saved instance. The proofs written by
+/// `reblind_presentation` have different commitments.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn get_comm_w_shared(
     documents_path: String,
@@ -809,7 +807,7 @@ pub fn get_comm_w_shared(
 // Internal Helper Functions
 // ============================================================================
 
-/// Reblinding panics unless the witness holds the instance's blind values.
+/// Reblinding panics if the instance and witness come from different proving runs.
 fn check_reblindable(
     circuit: &str,
     instance: &SplitR1CSInstance<E>,
@@ -959,7 +957,6 @@ mod tests {
         assert!(!config.artifact_path(PREPARE_PROOF).exists());
         assert!(!config.artifact_path(SHOW_PROOF).exists());
 
-        // A corrupt instance is an error, not a panic.
         let instance = config.artifact_path(PREPARE_INSTANCE);
         std::fs::create_dir_all(instance.parent().unwrap()).unwrap();
         std::fs::write(instance, b"not an instance").unwrap();
@@ -1036,9 +1033,6 @@ mod e2e_tests {
         docs.to_string_lossy().into_owned()
     }
 
-    /// Setup, prove and two reblinds of the same saved proofs:
-    ///   setup_jwt → setup_show → prove_jwt → prove_show →
-    ///   (reblind_presentation → verify_presentation) × 2
     #[test]
     #[ignore = "Long-running e2e (~5 min); needs scripts/prepare-assets.sh first; run with: cargo test -- --ignored e2e_full_workflow"]
     fn e2e_full_workflow() {
@@ -1057,7 +1051,6 @@ mod e2e_tests {
             "comm_w_shared must be non-empty"
         );
 
-        // Without a Show proof nothing is rewritten.
         let prepare_proof = fs::read(config.artifact_path(PREPARE_PROOF)).unwrap();
         let r = reblind_presentation(docs.clone());
         assert!(matches!(r, Err(ZkProofError::FileNotFound { .. })));
@@ -1087,7 +1080,6 @@ mod e2e_tests {
         let proofs =
             || [PREPARE_PROOF, SHOW_PROOF].map(|p| fs::read(config.artifact_path(p)).unwrap());
 
-        // A failure on the Show side leaves both proofs unchanged.
         let show_pk = config.key_path(SHOW_PROVING_KEY);
         let parked = show_pk.with_extension("parked");
         fs::rename(&show_pk, &parked).unwrap();
@@ -1097,7 +1089,7 @@ mod e2e_tests {
         assert!(proofs() == before, "proofs must be unchanged");
         fs::rename(&parked, &show_pk).unwrap();
 
-        // A half-written pair is rejected, and the next call repairs it.
+        // A read-only Show proof leaves a half-written pair.
         let show_proof = config.artifact_path(SHOW_PROOF);
         let writable = fs::metadata(&show_proof).unwrap().permissions();
         let mut readonly = writable.clone();
@@ -1119,7 +1111,7 @@ mod e2e_tests {
         );
         assert!(!config.artifact_path("shared_blinds.bin").exists());
 
-        // An instance and witness from different proving runs are an error.
+        // Pair the new Prepare instance with the old witness.
         let witness = config.artifact_path(PREPARE_WITNESS);
         let old_witness = fs::read(&witness).unwrap();
         prove_jwt(docs.clone()).expect("prove_jwt");
@@ -1147,7 +1139,7 @@ mod e2e_tests {
         let config = make_config(&docs);
         assert!(!config.artifact_path("shared_blinds.bin").exists());
 
-        // The benchmark leaves reblinded instances, which cannot be reblinded again.
+        // The benchmark saves reblinded instances, which cannot be reblinded again.
         let proofs =
             || [PREPARE_PROOF, SHOW_PROOF].map(|p| fs::read(config.artifact_path(p)).unwrap());
         let before = proofs();

@@ -160,7 +160,6 @@ fn prepare_witness(
     })
 }
 
-/// The shared commitment rows both proofs must be reblinded over.
 pub(crate) fn shared_rows(prepare_rows: usize, show_rows: usize) -> Result<usize, ZkProofError> {
     if prepare_rows != show_rows {
         return Err(ZkProofError::ProofGenerationFailed {
@@ -170,7 +169,7 @@ pub(crate) fn shared_rows(prepare_rows: usize, show_rows: usize) -> Result<usize
     Ok(prepare_rows)
 }
 
-/// Blinds for one presentation; reusing them would link it to another.
+/// Two presentations with the same blinds can be linked.
 pub(crate) fn fresh_shared_blinds(rows: usize) -> Vec<Scalar> {
     (0..rows).map(|_| Scalar::random(&mut OsRng)).collect()
 }
