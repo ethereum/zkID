@@ -370,7 +370,7 @@ fn run_generate_split_input(command_args: &[String]) -> ! {
 /// the same user key.
 ///
 /// CertChain public values: [pk_commit, issuer_modulus..., smtRoot, currentTime]
-/// UserSig public values: [pk_commit, nullifier, app_id_bytes[31]]
+/// UserSig public values: [pk_commit, nullifier, app_id_packed, challenge_packed]
 fn run_link_verify(command_args: &[String]) -> ! {
     let rs4096 = command_args.contains(&"--cert-chain-4096".to_string())
         || command_args.contains(&"-4".to_string());

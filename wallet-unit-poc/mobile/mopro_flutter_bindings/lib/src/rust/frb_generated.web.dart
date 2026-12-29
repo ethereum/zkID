@@ -50,6 +50,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SmtProof dco_decode_box_autoadd_smt_proof(dynamic raw);
 
   @protected
+  LinkVerifyResult dco_decode_link_verify_result(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -111,6 +114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtProof sse_decode_box_autoadd_smt_proof(SseDeserializer deserializer);
+
+  @protected
+  LinkVerifyResult sse_decode_link_verify_result(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -183,6 +189,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_smt_proof(
     SmtProof self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_link_verify_result(
+    LinkVerifyResult self,
     SseSerializer serializer,
   );
 
