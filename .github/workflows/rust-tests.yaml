@@ -136,6 +136,13 @@ jobs:
 
             # === Unit tests ===
 
+            # go-zkid-verifier builds the crate this way, so it must not need the
+            # witness calculator.
+            - name: Build ecdsa-spartan2 for verification only
+              run: |
+                  cd wallet-unit-poc/ecdsa-spartan2
+                  cargo build --release --lib --no-default-features
+
             - name: Run ecdsa-spartan2 unit tests
               run: |
                   cd wallet-unit-poc/ecdsa-spartan2

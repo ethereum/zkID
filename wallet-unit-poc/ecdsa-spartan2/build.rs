@@ -23,6 +23,22 @@ fn main() {
         stub_rust_probestack();
     }
 
+    // Without a circuit feature nothing generates witnesses, so there is no
+    // calculator to build or link and no circom artifact to require.
+    #[cfg(any(
+        feature = "cert_chain_rs2048",
+        feature = "cert_chain_rs4096",
+        feature = "user_sig_rs2048"
+    ))]
+    build_witness_calculators(&target);
+}
+
+#[cfg(any(
+    feature = "cert_chain_rs2048",
+    feature = "cert_chain_rs4096",
+    feature = "user_sig_rs2048"
+))]
+fn build_witness_calculators(target: &str) {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
     let circom_build_dir = std::path::PathBuf::from(&manifest_dir)
         .parent()
@@ -46,7 +62,7 @@ fn main() {
     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR not set");
 
     if let Ok(witnesscalc_cache) = std::env::var("WITNESSCALC_PREBUILD_CACHE") {
-        if is_ios_target(target.as_str()) {
+        if is_ios_target(target) {
             let cache_src = Path::new(&witnesscalc_cache);
             let target_witnesscalc = Path::new(&out_dir).join("witnesscalc");
 
@@ -105,8 +121,18 @@ fn main() {
     }
 }
 
+#[cfg(any(
+    feature = "cert_chain_rs2048",
+    feature = "cert_chain_rs4096",
+    feature = "user_sig_rs2048"
+))]
 const GMP_WITHOUT_ASSEMBLY: &str = "gmp_without_assembly";
 
+#[cfg(any(
+    feature = "cert_chain_rs2048",
+    feature = "cert_chain_rs4096",
+    feature = "user_sig_rs2048"
+))]
 // The witness generator builds GMP 6.2.1, whose AArch64 assembly keeps values in
 // x18, a register Apple reserves and the kernel may clear. On macOS this makes
 // witness generation, or loading its library, segfault. Build GMP without

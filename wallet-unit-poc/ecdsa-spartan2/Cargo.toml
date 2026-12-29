@@ -12,10 +12,14 @@ name = "ecdsa-spartan2"
 path = "src/main.rs"
 
 [features]
+# Each circuit feature compiles that circuit's witness calculator (C++ and
+# x86_64/AArch64 assembly), which proving needs. With none enabled
+# (`default-features = false`) the crate can still verify proofs, and builds
+# without the calculator or the circom artifacts.
 default = ["user_sig_rs2048"]
-cert_chain_rs2048 = []
-cert_chain_rs4096 = []
-user_sig_rs2048 = []
+cert_chain_rs2048 = ["dep:witnesscalc-adapter"]
+cert_chain_rs4096 = ["dep:witnesscalc-adapter"]
+user_sig_rs2048 = ["dep:witnesscalc-adapter"]
 
 [dependencies]
 zkid-input-builder = { path = "../zkid-input-builder" }
@@ -34,7 +38,7 @@ tracing-subscriber = { version = "0.3.18", features = ["env-filter", "time"] }
 sha2 = { version = "0.10", features = ["oid"] }
 bincode = "1.3.3"
 memmap2 = "0.9.8"
-witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support" }
+witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support", optional = true }
 num-bigint = "0.4.6"
 base64 = "0.22"
 x509-cert = "0.2"
@@ -53,6 +57,6 @@ rand_chacha = "0.3"
 rsa = { version = "0.9", features = ["sha2"] }
 
 [build-dependencies]
-witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support" }
+witnesscalc-adapter = { git = "https://github.com/zkmopro/witnesscalc_adapter.git", branch = "secq256r1-support", optional = true }
 chkstk_stub = { version = "0.1.0" }
 cc = "1.2"
