@@ -20,30 +20,15 @@
     "copy:circuits": "bash scripts/compile.sh copy"
   },
   "dependencies": {
-    "@aws-crypto/sha256-js": "^5.2.0",
     "@noble/curves": "^1.8.1",
-    "@noble/hashes": "^1.7.1",
-    "@types/asn1": "^0.2.4",
     "@zk-email/circuits": "^6.3.3-nightly-20250214",
     "@zk-email/helpers": "^6.4.2",
-    "asn1": "^0.2.6",
-    "base64-js": "^1.5.1",
-    "bs58": "^6.0.0",
     "circom_tester": "^0.0.21",
     "circomkit": "^0.3.4",
     "circomlib": "^2.0.5",
-    "did-resolver": "^4.1.0",
-    "jose": "^6.0.10",
-    "jsonwebtoken": "^9.0.2",
-    "jwk-to-pem": "^2.0.7",
-    "jws": "^4.0.0",
-    "key-did-resolver": "^4.0.0",
-    "mocha": "^11.1.0",
-    "safe-buffer": "^5.2.1"
+    "mocha": "^11.1.0"
   },
   "devDependencies": {
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/jwk-to-pem": "^2.0.3",
     "@types/mocha": "^10.0.1",
     "@types/node": "^20.3.0",
     "tsx": "^4.21.0",
