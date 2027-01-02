@@ -125,3 +125,5 @@ ptau
 /target/
 
 Cargo.lock
+# Yarn local state
+.yarn/
